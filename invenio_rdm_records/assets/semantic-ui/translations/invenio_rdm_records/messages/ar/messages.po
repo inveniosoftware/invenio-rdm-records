@@ -1,17 +1,16 @@
-# 
 # Translators:
-# Tibor Simko <tibor.simko@cern.ch>, 2024
-# Bessem Aamira <bessemamira@gmail.com>, 2024
-# Salaheddine Ben Ali <salaheddine.benali@cnudst.tn>, 2025
+# Bessem Aamira <bessemamira@gmail.com>, 2026
+# Tibor Simko <tibor.simko@cern.ch>, 2026
+# Salaheddine Ben Ali <salaheddine.benali@cnudst.tn>, 2026
 # 
 msgid ""
 msgstr ""
 "Project-Id-Version: i18next-conv\n"
-"POT-Creation-Date: 2025-07-10T06:49:34.732Z\n"
+"POT-Creation-Date: 2026-06-22T20:52:49.860Z\n"
 "PO-Revision-Date: 2024-08-06 08:56+0000\n"
-"Last-Translator: Salaheddine Ben Ali <salaheddine.benali@cnudst.tn>, 2025\n"
+"Last-Translator: Salaheddine Ben Ali <salaheddine.benali@cnudst.tn>, 2026\n"
 "Language-Team: Arabic (https://app.transifex.com/inveniosoftware/teams/23537/ar/)\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Language: ar\n"
 "Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
@@ -210,9 +209,6 @@ msgstr "إصدار جديد"
 msgid "Preview"
 msgstr "معاينة"
 
-msgid "DOI is needed. You need to reserve a DOI before publishing."
-msgstr "مطلوب مُعرِّف DOI. يجب عليك حجز مُعرِّف DOI قبل النشر."
-
 msgid "Are you sure you want to publish this record?"
 msgstr "هل أنت متأكد من نشر هذه التّسجيلة؟"
 
@@ -243,16 +239,6 @@ msgid ""
 "Before publishing to the community, please read and check the following:"
 msgstr "قبل النشر للمجتمع، يرجى قراءة والتحقق مما يلي:"
 
-msgid ""
-"Your upload will be <bold>immediately published</bold> in "
-"'{{communityTitle}}'. You will no longer be able to change the files in the "
-"upload! However, you will still be able to update the record's metadata "
-"later."
-msgstr ""
-"ملفك المحّمل<bold> سينشر  فورًا </bold>في '{{communityTitle}}'. لن تتمكن بعد"
-" الآن من تغيير الملفات المرفوعة! مع ذلك، سيظل بإمكانك تحديث البيانات الوصفية"
-" للتسجيلة لاحقًا."
-
 msgid "Publish record to community"
 msgstr "أنشر التسجيلة للمجتمع"
 
@@ -264,14 +250,6 @@ msgstr "قبل التقديم للمجتمع، يرجى قراءة والتحق�
 
 msgid "Before requesting review, please read and check the following:"
 msgstr "قبل طلب المراجعة ، يرجى قراءة  والتحقق مما يلي."
-
-msgid ""
-"If your upload is accepted by the community curators, it will be "
-"<bold>immediately published</bold>. Before that, you will still be able to "
-"modify metadata and files of this upload."
-msgstr ""
-"إذا تم قبول إيداعك من قبل أمناء المجتمع ، فسيتم<bold> نشره على الفور</bold>."
-"  قبل ذلك ، ستظل قادرًا على تعديل البيانات الوصفية وملفات هذه التحميل."
 
 msgid "Submit record for review"
 msgstr "أرسل التسجيلة للمراجعة"
@@ -287,9 +265,6 @@ msgstr "بيانات التعريف والملفات للتحميل الخاص �
 
 msgid "Message to curators (optional)"
 msgstr "رسالة إلى الأمناء (إختياري)"
-
-msgid "msgWarningText1"
-msgstr "msgWarningText1"
 
 msgid "Change community"
 msgstr "تغيير المجتمع"
@@ -469,15 +444,6 @@ msgstr "حقوق الطبع والنشر (C) {{currentYear}} المؤلفون."
 
 msgid "Copyright"
 msgstr "حقوق الطبع والنشر"
-
-msgid "Creators"
-msgstr "المنشؤون"
-
-msgid "Add creator"
-msgstr "أضف منشئ"
-
-msgid "Edit creator"
-msgstr "تعديل منشئ"
 
 msgid "Edit"
 msgstr "تعديل"
@@ -757,14 +723,8 @@ msgstr "برمجيّة"
 msgid "Title"
 msgstr "العنوان"
 
-msgid "License title"
-msgstr "عنوان التّرخيص"
-
 msgid "Link"
 msgstr "رابط"
-
-msgid "License link"
-msgstr "رابط التّرخيص"
 
 msgid "Add license"
 msgstr "أضف ترخيصا"
@@ -913,3 +873,233 @@ msgstr ""
 
 msgid ", but any version string is accepted."
 msgstr "، ولكن يتم قبول أي سلسلة إصدار."
+
+msgid "Search in all communities"
+msgstr "البحث في كل المجتمعات"
+
+msgid "Search in my communities"
+msgstr "البحث في مجتمعاتي"
+
+msgid ""
+"The request to submit this upload to the community was declined. Please "
+"discard this version and create a new one with the feedback from the review."
+msgstr ""
+" تم رفض طلب إرسال هذا الإيداع إلى المجتمع. يُرجى تجاهل هذا الإصدار وإنشاء "
+"إصدار جديد مع مراعاة الملاحظات الواردة في المراجعة."
+
+msgid "Storage"
+msgstr "التّخزين"
+
+msgid "Quota overview"
+msgstr " نظرة عامة على الحصص"
+
+msgid ""
+"You can now manage your record storage by assigning additional quota as "
+"needed."
+msgstr ""
+" يمكنك الآن إدارة مساحة تخزين تسجلاتك من خلال تخصيص حصة إضافية حسب الحاجة."
+
+msgid "Find out more."
+msgstr " اعرف المزيد"
+
+msgid "Default quota per record"
+msgstr " الحصة الافتراضية لكل تسجيلة"
+
+msgid "Available of {{total}} GB allowance"
+msgstr " متاح {{total}} غيغابايت من الحصة المخصصة"
+
+msgid "Quota granted across {{count}} records"
+msgid_plural "Quota granted across {{count}} records"
+msgstr[0] "الحصة الممنوحة موزعة على {{count}} تسجيلًا"
+msgstr[1] "الحصة الممنوحة موزعة على {{count}} تسجيلًا"
+msgstr[2] "الحصة الممنوحة موزعة على {{count}} تسجيلًا"
+msgstr[3] "الحصة الممنوحة موزعة على {{count}} تسجيلًا"
+msgstr[4] "الحصة الممنوحة موزعة على {{count}} تسجيلًا"
+msgstr[5] " الحصة الممنوحة موزعة على {{count}} تسجيلًا"
+
+msgid "Allocated storage"
+msgstr " مساحة التخزين المخصصة"
+
+msgid "Record"
+msgstr "تسجيلة"
+
+msgid "Additional quota"
+msgstr " حصة تخزين إضافية"
+
+msgid "Usage"
+msgstr "  الاستخدام"
+
+msgid "Status"
+msgstr "الحالة"
+
+msgid "{{total}} GB total"
+msgstr " {{total}} إجمالي غيغابايت"
+
+msgid "used"
+msgstr " المستخدم"
+
+msgid "No allocated storage"
+msgstr " لم يتم تخصيص أي مساحة تخزين"
+
+msgid "No records have been granted any additional quotas yet."
+msgstr " لم تُمنح أي تسجيلات حصصًا إضافية حتى الآن."
+
+msgid "If your upload is accepted by the community curators, it will be"
+msgstr " إذا قُبل إيداعك من قِبل القائمين على المجتمع، فسيتم"
+
+msgid "immediately published"
+msgstr "النشر فورا"
+
+msgid ""
+"Before that, you will still be able to modify metadata and files of this "
+"upload."
+msgstr ""
+" وقبل ذلك، سيظل بإمكانك تعديل البيانات الوصفية والملفات الخاصة بهذا الإيداع."
+
+msgid "Your upload will be"
+msgstr " سيتم التعامل مع إيداعك"
+
+msgid ""
+"in '{{communityTitle}}'. You will no longer be able to change the files in "
+"the upload!"
+msgstr ""
+" ضمن {{communityTitle}}. ولن تتمكن بعد ذلك من تعديل ملفات هذا الإيداع!"
+
+msgid "However, you will still be able to update the record's metadata later."
+msgstr " ومع ذلك، سيظل بإمكانك تحديث البيانات الوصفية للتسجيلة لاحقًا."
+
+msgid "Unable to submit request."
+msgstr " تعذّر إرسال الطلب."
+
+msgid "Unable to display preview. Please correct validation issues in"
+msgstr " تعذّر عرض المراجعة. يُرجى تصحيح مشكلات التحقق الموجودة في"
+
+msgid "Unknown section"
+msgstr " قسم غير معروف"
+
+msgid "Authors"
+msgstr "مؤلفون"
+
+msgid "Add author"
+msgstr "أضف مؤلف"
+
+msgid "Edit author"
+msgstr "تعديل مؤلف"
+
+msgid ""
+"To <1>add, modify or remove files</1>, it is recommended that you create a "
+"new version. A new record is created which tracks the evolution of your "
+"work."
+msgstr ""
+" <1>لإضافة الملفات أو تعديلها أو حذفها</1>، يُنصح بإنشاء إصدار جديد. ستنشأ "
+"تسجيلة جديدة تتتبع تطوّر عملك عبر الإصدارات المختلفة."
+
+msgid "To <1>correct</1> minor errors, you can unlock the files."
+msgstr " <1>لتصحيح</1> الأخطاء البسيطة، يمكنك إلغاء قفل الملفات."
+
+msgid "It is not possible to modify the files of this record."
+msgstr " لا يمكن تعديل ملفات هذه التسجيلة."
+
+msgid "Edit published files"
+msgstr " تعديل الملفات المنشورة"
+
+msgid "I want to update the files with a new version"
+msgstr " أرغب في تحديث الملفات من خلال إنشاء إصدار جديد"
+
+msgid "Instead, you can make a new version"
+msgstr " بدلًا من ذلك، يمكنك إنشاء إصدار جديد"
+
+msgid "Edit files"
+msgstr "تعديل الملفّات"
+
+msgid ""
+"Once unlocked you will have {{ daysUntil }} days to publish your changes."
+msgstr " بمجرد إلغاء القفل، سيكون لديك {{daysUntil}} يومًا لنشر تغييراتك."
+
+msgid "File modification checklist:"
+msgstr " قائمة التحقق من تعديل الملفات:"
+
+msgid "Yes"
+msgstr "نعم"
+
+msgid "No"
+msgstr "لا"
+
+msgid ""
+"I will not modify files that supplement findings/results of an already "
+"published work."
+msgstr " لن أُعدّل الملفات التي تُكمّل نتائج/استنتاجات عمل منشور مسبقًا."
+
+msgid "Unable to unlock files"
+msgstr " تعذّر إلغاء قفل الملفات"
+
+msgid "Enable file editing"
+msgstr " السماح بتعديل الملفات"
+
+msgid "Checksum not yet calculated."
+msgstr " لم يتم حساب قيمة التحقق Checksum بعد."
+
+msgid "Manage storage"
+msgstr " إدارة التخزين"
+
+msgid "Default"
+msgstr "افتراضي"
+
+msgid "Additional"
+msgstr " إضافي"
+
+msgid "Available"
+msgstr " متاح"
+
+msgid "See your <1>storage settings</1> for usage across all records"
+msgstr ""
+" اعرض <1>إعدادات التخزين</1> لمتابعة استخدام التخزين عبر كافة التسجيلات"
+
+msgid "Could not submit the quota increase request"
+msgstr " تعذّر إرسال طلب زيادة الحصة"
+
+msgid ""
+"Each record has a default quota of {{defaultStorage}} GB. You have an "
+"additional allowance of up to {{maxAdditionalStorage}} GB that can be "
+"distributed across your uploads as needed."
+msgstr ""
+" تحصل كل تسجيلة على حصة تخزين افتراضية تبلغ {{defaultStorage}} غيغابايت. "
+"بالإضافة إلى ذلك، لديك سعة إضافية تصل إلى {{maxAdditionalStorage}} غيغابايت "
+"يمكنك تخصيصها لإيداعاتك وفقًا لاحتياجاتك."
+
+msgid ""
+"Each record has a default quota of {{defaultStorage}} GB. You have already "
+"used your additional allowance of {{maxAdditionalStorage}} GB across your "
+"uploads."
+msgstr ""
+" تحصل كل تسجيلة على حصة تخزين افتراضية تبلغ {{defaultStorage}} غيغابايت.  "
+"وقد تم استخدام كامل الحصة الإضافية المتاحة لك، والبالغة "
+"{{maxAdditionalStorage}} غيغابايت، ضمن إيداعاتك الحالية."
+
+msgid "Additional storage"
+msgstr " مساحة تخزين إضافية"
+
+msgid "New total:"
+msgstr " الإجمالي الجديد:"
+
+msgid "Unable to increase quota"
+msgstr " تعذّر زيادة الحصة"
+
+msgid "Apply"
+msgstr " تطبيق"
+
+msgid "Search for subjects..."
+msgstr "البحث عن المواضيع..."
+
+msgid "{{filename}} is already part of this upload."
+msgstr " الملف {{filename}} موجود بالفعل ضمن هذا الإيداع."
+
+msgid ""
+"Maximum 191 characters. For longer descriptions, use 'Additional "
+"descriptions' with type 'Note'."
+msgstr ""
+" الحد الأقصى 191 حرفًا. للوصف الأطول، استخدم 'الأوصاف الإضافية' واختر النوع "
+"'ملاحظة'."
+
+msgid "Select a community for this repository's records"
+msgstr " اختر مجتمعًا لتسجيلات هذا المستودع"
