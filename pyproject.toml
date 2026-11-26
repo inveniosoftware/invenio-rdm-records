@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2019-2026 CERN.
-# SPDX-FileCopyrightText: 2019-2022 Northwestern University.
+# SPDX-FileCopyrightText: 2019-2026 Northwestern University.
 # SPDX-FileCopyrightText: 2022-2026 Graz University of Technology.
 # SPDX-FileCopyrightText: 2022-2026 TU Wien.
 # SPDX-FileCopyrightText: 2022 Universität Hamburg.
@@ -9,7 +9,7 @@
 name = "invenio-rdm-records"
 description = "InvenioRDM module for records: DataCite-based data model, drafts, files, PIDs, access and services."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.14"
 license = "MIT"
 authors = [{ name = "CERN", email = "info@inveniosoftware.org" }]
 keywords = ["data", "invenio", "model", "rdm"]
