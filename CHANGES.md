@@ -8,6 +8,22 @@ SPDX-License-Identifier: MIT
 
 # Changes
 
+## Version v38.2.0 (released 2026-11-30)
+
+- chore(deps): remove unused pydash
+    * pydash was only used for `py_.get` which is now replaced by `dict_lookup`.
+
+- refactor(serializers): replace pydash get with dict_lookup
+    * Replace all usages of pydash `py_.get` by `dict_lookup`
+      from `invenio_records`.
+
+- refactor: use oaipmh API endpoint name in admin
+
+- fix: allow RDMVCSRelease to be constructed without a provider
+    * Mirrors the invenio-vcs change making VCSRelease's provider optional.
+
+- fix(uppy): support removal of non-uploaded files
+
 ## Version v38.1.0 (released 2026-11-25)
 
 - feat: add support for additional file formats when importing authors and contributors
@@ -23,7 +39,7 @@ SPDX-License-Identifier: MIT
     * flask-babel depends on pytz so the
       library is still included.
 
--chore: replace pytz.utc usage by datetime.timezone.utc
+- chore: replace pytz.utc usage by datetime.timezone.utc
     * The pytz library is deprecated and the Python standard
       library can be used to get the UTC timezone.
 
