@@ -929,11 +929,18 @@ Relative paths are resolved against the application instance path.
 
 IIIF_TILES_CONVERTER_PARAMS = {
     "compression": "jpeg",
-    "Q": 90,
+    # libvips disables chroma subsampling at Q >= 90, making tiles ~3x larger.
+    "Q": 85,
     "tile_width": 256,
     "tile_height": 256,
+    # Classic TIFF offsets overflow past 4GiB and corrupt the file.
+    "bigtiff": True,
 }
-"""Parameters to be passed to the tiles converter."""
+"""Parameters to be passed to the tiles converter (``pyvips`` ``tiffsave``).
+
+Replaces the defaults as a whole, so ``tile_width``/``tile_height`` must be kept
+(they are also used by the IIIF manifest).
+"""
 
 RDM_RECORDS_RESTRICTION_GRACE_PERIOD = timedelta(days=30)
 """Grace period for changing record access to restricted."""

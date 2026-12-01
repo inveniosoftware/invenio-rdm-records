@@ -45,9 +45,10 @@ class PyVIPSImageConverter(ImageConverter):
 
     default_params = {
         "compression": "jpeg",
-        "Q": 90,
+        "Q": 85,
         "tile_width": 256,
         "tile_height": 256,
+        "bigtiff": True,
     }
 
     @staticmethod
