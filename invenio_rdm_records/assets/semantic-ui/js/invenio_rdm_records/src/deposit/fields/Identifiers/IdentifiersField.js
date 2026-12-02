@@ -1,35 +1,57 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 import PropTypes from "prop-types";
-import React, { Component } from "react";
 import {
   ArrayField,
-  FieldLabel,
   GroupField,
   SelectField,
   TextField,
+  showHideOverridable,
+  fieldCommonProps,
 } from "react-invenio-forms";
 import { Button, Form } from "semantic-ui-react";
 import { i18next } from "@translations/invenio_rdm_records/i18next";
 import { emptyIdentifier } from "./initialValues";
+import Overridable from "react-overridable";
 
-/** Identifiers array component */
-export class IdentifiersField extends Component {
-  render() {
-    const { fieldPath, label, labelIcon, required, schemeOptions, showEmptyValue } =
-      this.props;
-    return (
+function IdentifiersFieldComponent({
+  fieldPath,
+  label = i18next.t("Identifiers"),
+  labelIcon = "barcode",
+  required = false,
+  disabled,
+  schemeOptions = undefined,
+  showEmptyValue = false,
+  helpText,
+  placeholder,
+  optimized = true,
+}) {
+  return (
+    <Overridable
+      id="InvenioRdmRecords.DepositForm.IdentifiersField.Container"
+      defaultNewValue={emptyIdentifier}
+      labelIcon={labelIcon}
+      label={label}
+      required={required}
+      disabled={disabled}
+      showEmptyValue={showEmptyValue}
+      options={schemeOptions}
+      placeholder={placeholder}
+      optimized={optimized}
+    >
       <ArrayField
         addButtonLabel={i18next.t("Add identifier")}
         defaultNewValue={emptyIdentifier}
         fieldPath={fieldPath}
-        label={<FieldLabel htmlFor={fieldPath} icon={labelIcon} label={label} />}
+        label={label}
+        labelIcon={labelIcon}
+        helpText={helpText}
         required={required}
+        disabled={disabled}
         showEmptyValue={showEmptyValue}
       >
         {({ arrayHelpers, indexPath }) => {
@@ -41,14 +63,16 @@ export class IdentifiersField extends Component {
                 label={i18next.t("Identifier")}
                 required
                 width={11}
+                placeholder={placeholder}
               />
               {schemeOptions && (
                 <SelectField
                   fieldPath={`${fieldPathPrefix}.scheme`}
                   label={i18next.t("Scheme")}
                   aria-label={i18next.t("Scheme")}
+                  noResultsMessage={i18next.t("No results found.")}
                   options={schemeOptions}
-                  optimized
+                  optimized={optimized}
                   required
                   width={5}
                 />
@@ -62,11 +86,13 @@ export class IdentifiersField extends Component {
                   width={5}
                 />
               )}
+
               <Form.Field>
                 <Button
                   aria-label={i18next.t("Remove field")}
                   className="close-btn"
                   icon="close"
+                  type="button"
                   onClick={() => arrayHelpers.remove(indexPath)}
                 />
               </Form.Field>
@@ -74,15 +100,11 @@ export class IdentifiersField extends Component {
           );
         }}
       </ArrayField>
-    );
-  }
+    </Overridable>
+  );
 }
 
-IdentifiersField.propTypes = {
-  fieldPath: PropTypes.string.isRequired,
-  label: PropTypes.string,
-  labelIcon: PropTypes.string,
-  required: PropTypes.bool,
+IdentifiersFieldComponent.propTypes = {
   schemeOptions: PropTypes.arrayOf(
     PropTypes.shape({
       text: PropTypes.string,
@@ -90,12 +112,11 @@ IdentifiersField.propTypes = {
     })
   ),
   showEmptyValue: PropTypes.bool,
+  optimized: PropTypes.bool,
+  ...fieldCommonProps,
 };
 
-IdentifiersField.defaultProps = {
-  label: i18next.t("Identifiers"),
-  labelIcon: "barcode",
-  required: false,
-  schemeOptions: undefined,
-  showEmptyValue: false,
-};
+export const IdentifiersField = showHideOverridable(
+  "InvenioRdmRecords.DepositForm.IdentifiersField",
+  IdentifiersFieldComponent
+);

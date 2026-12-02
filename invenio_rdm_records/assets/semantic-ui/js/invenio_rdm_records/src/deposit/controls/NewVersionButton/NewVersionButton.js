@@ -1,16 +1,23 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2024 CERN.
-// Copyright (C) 2021 Graz University of Technology.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
-import React, { useState } from "react";
-import { http } from "react-invenio-forms";
+/*
+ * SPDX-FileCopyrightText: 2020-2024 CERN.
+ * SPDX-FileCopyrightText: 2021 Graz University of Technology.
+ * SPDX-License-Identifier: MIT
+ */
+
+import { useState } from "react";
+import { http, showHideOverridable } from "react-invenio-forms";
 import { Icon, Button, Popup } from "semantic-ui-react";
 import { i18next } from "@translations/invenio_rdm_records/i18next";
 import PropTypes from "prop-types";
+import Overridable from "react-overridable";
 
-export const NewVersionButton = ({ onError, record, disabled, ...uiProps }) => {
+const NewVersionButtonComponent = ({
+  onError,
+  record,
+  disabled = false,
+  allowExternalDoiVersions = true,
+  ...uiProps
+}) => {
   const [loading, setLoading] = useState(false);
 
   const handleClick = async () => {
@@ -27,39 +34,55 @@ export const NewVersionButton = ({ onError, record, disabled, ...uiProps }) => {
   };
 
   return (
-    <Popup
-      content={i18next.t("You don't have permissions to create a new version.")}
-      position="top center"
-      disabled={!disabled}
-      trigger={
-        // Extra span needed since disabled buttons do not trigger hover events
-        <span>
-          <Button
-            type="button"
-            positive
-            size="mini"
-            onClick={handleClick}
-            loading={loading}
-            icon
-            labelPosition="left"
-            disabled={disabled}
-            {...uiProps}
-          >
-            <Icon name="tag" />
-            {i18next.t("New version")}
-          </Button>
-        </span>
-      }
-    />
+    <Overridable
+      id="InvenioRdmRecords.RecordLandingPage.RecordManagement.NewVersionButton.container"
+      onError={onError}
+      record={record}
+      disabled={disabled}
+      allowExternalDoiVersions={allowExternalDoiVersions}
+    >
+      <Popup
+        content={
+          allowExternalDoiVersions
+            ? i18next.t("You don't have permissions to create a new version.")
+            : i18next.t(
+                "You can't create a new version of this record due to external DOI restrictions."
+              )
+        }
+        position="top center"
+        disabled={!disabled}
+        trigger={
+          // Extra span needed since disabled buttons do not trigger hover events
+          <span>
+            <Button
+              type="button"
+              positive
+              size="mini"
+              onClick={handleClick}
+              loading={loading}
+              icon
+              labelPosition="left"
+              disabled={disabled}
+              {...uiProps}
+            >
+              <Icon name="tag" />
+              {i18next.t("New version")}
+            </Button>
+          </span>
+        }
+      />
+    </Overridable>
   );
 };
 
-NewVersionButton.propTypes = {
+NewVersionButtonComponent.propTypes = {
   onError: PropTypes.func.isRequired,
   record: PropTypes.object.isRequired,
   disabled: PropTypes.bool,
+  allowExternalDoiVersions: PropTypes.bool,
 };
 
-NewVersionButton.defaultProps = {
-  disabled: false,
-};
+export const NewVersionButton = showHideOverridable(
+  "InvenioRdmRecords.RecordLandingPage.RecordManagement.NewVersionButton",
+  NewVersionButtonComponent
+);

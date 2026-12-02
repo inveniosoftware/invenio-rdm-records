@@ -1,12 +1,10 @@
-// This file is part of CDS RDM
-// Copyright (C) 2025 CERN.
-//
-// CDS RDM is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2025 CERN.
+ * SPDX-License-Identifier: MIT
+ */
 
 import _get from "lodash/get";
 import { useFormikContext } from "formik";
-import React from "react";
 import PropTypes from "prop-types";
 import { ErrorLabel, RadioField } from "react-invenio-forms";
 import { Checkbox, Form } from "semantic-ui-react";

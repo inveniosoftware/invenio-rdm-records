@@ -1,13 +1,10 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2024 CERN.
-#
-# Invenio is free software; you can redistribute it and/or modify it
-# under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2024 CERN.
+# SPDX-FileCopyrightText: 2025-2026 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Test Resource access tokens."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 
 import jwt
@@ -31,7 +28,7 @@ def _generate_pat_token(
     client,
     access_token,
     scope=tokens_generate_scope.id,
-    expires=datetime.utcnow() + timedelta(hours=10),
+    expires=datetime.now(timezone.utc) + timedelta(hours=10),
 ):
     """Create a personal access token."""
     with db.session.begin_nested():
@@ -57,7 +54,7 @@ def _generate_pat_token(
 
 def _rat_gen(token, payload=None, headers=None):
     """Create a resource access token."""
-    payload = {"iat": datetime.utcnow()} if payload is None else payload
+    payload = {"iat": datetime.now(timezone.utc)} if payload is None else payload
     headers = {"kid": str(token.id)} if headers is None else headers
     return jwt.encode(
         payload=payload,
@@ -111,7 +108,9 @@ def test_rat_validation_failed(app, db, uploader, superuser_identity, oauth2_cli
         validate_rat("not_a.valid_jwt")
 
     # case: headers don't have "kid"
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token1")
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token1-should-be-min-32-bytes-long"
+    )
     with pytest.raises(MissingTokenIDError):
         validate_rat(_rat_gen(pat["token"], headers={}))
 
@@ -125,19 +124,28 @@ def test_rat_validation_failed(app, db, uploader, superuser_identity, oauth2_cli
 
     # case: PAT is in the wrong scope
     pat = _generate_pat_token(
-        db, uploader, oauth2_client, "rat_token2", scope="user:email"
+        db,
+        uploader,
+        oauth2_client,
+        "rat_token2-should-be-min-32-bytes-long",
+        scope="user:email",
     )
     with pytest.raises(InvalidTokenError):
         validate_rat(_rat_gen(pat["token"]))
 
     # case: RAT is expired
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token3")
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token3-should-be-min-32-bytes-long"
+    )
     with pytest.raises(ExpiredTokenError):
         # generate token issued an hour ago
         validate_rat(
             _rat_gen(
                 pat["token"],
-                payload={"iat": datetime.utcnow() - timedelta(hours=1), "sub": {}},
+                payload={
+                    "iat": datetime.now(timezone.utc) - timedelta(hours=1),
+                    "sub": {},
+                },
             )
         )
     # case: RAT is missing "sub" key
@@ -167,10 +175,12 @@ def test_rec_files_permissions_with_rat(
     recid = create_record_w_file(record_owner, minimal_record, headers)
 
     # generate RAT
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -225,10 +235,12 @@ def test_rec_metadata_permissions_with_rat(
     recid = create_record_w_file(record_owner, minimal_record, headers)
 
     # generate RAT
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -283,10 +295,12 @@ def test_draft_files_permissions_with_rat(
     )
 
     # generate RAT
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -341,10 +355,12 @@ def test_draft_metadata_permissions_with_rat(
     )
 
     # generate RAT
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -398,10 +414,12 @@ def test_fully_restricted_rec_files_permissions_with_rat(
     recid = create_record_w_file(record_owner, minimal_record, headers)
 
     # generate RAT
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -457,10 +475,12 @@ def test_fully_restricted_draft_files_permissions_with_rat(
     )
 
     # generate RAT
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -514,11 +534,15 @@ def test_rec_files_permissions_with_rat_invalid_token_error(
 
     # generate RAT with invalid scope
     pat = _generate_pat_token(
-        db, uploader, oauth2_client, "rat_token", scope="user:email"
+        db,
+        uploader,
+        oauth2_client,
+        "rat_token-should-be-min-32-bytes-long",
+        scope="user:email",
     )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -574,10 +598,12 @@ def test_rec_files_permissions_with_rat_missing_token_id_error(
     recid = create_record_w_file(record_owner, minimal_record, headers)
 
     # generate RAT with empty headers
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -642,10 +668,12 @@ def test_rec_files_permissions_with_rat_invalid_token_id_error(
     recid = create_record_w_file(record_owner, minimal_record, headers)
 
     # generate RAT with invalid headers
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -710,9 +738,11 @@ def test_rec_files_permissions_with_rat_expired_token_error(
     recid = create_record_w_file(record_owner, minimal_record, headers)
 
     # generate expired RAT
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
-        payload={"iat": datetime.utcnow() - timedelta(hours=1), "sub": {}},
+        payload={"iat": datetime.now(timezone.utc) - timedelta(hours=1), "sub": {}},
         key=pat.access_token,
         algorithm="HS256",
         headers={"kid": str(pat.id)},
@@ -762,10 +792,12 @@ def test_rec_files_permissions_with_rat_wrong_file(
     recid = create_record_w_file(record_owner, minimal_record, headers)
 
     # generate RAT with different file names
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "another file.pdf",
@@ -820,10 +852,12 @@ def test_rec_files_permissions_with_rat_wrong_access(
     recid = create_record_w_file(record_owner, minimal_record, headers)
 
     # generate RAT with different access level
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -879,10 +913,12 @@ def test_rec_files_permissions_with_rat_wrong_recid(
     another_recid = create_record_w_file(record_owner, minimal_record, headers)
 
     # generate RAT with different record id
-    pat = _generate_pat_token(db, uploader, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, uploader, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",
@@ -938,10 +974,12 @@ def test_rec_files_permissions_with_rat_wrong_signer(
     recid = create_record_w_file(record_owner, minimal_record, headers)
 
     # generate RAT with PAT of a different user
-    pat = _generate_pat_token(db, community_owner, oauth2_client, "rat_token")["token"]
+    pat = _generate_pat_token(
+        db, community_owner, oauth2_client, "rat_token-should-be-min-32-bytes-long"
+    )["token"]
     rat_token = jwt.encode(
         payload={
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "sub": {
                 "record_id": recid,
                 "file": "test.pdf",

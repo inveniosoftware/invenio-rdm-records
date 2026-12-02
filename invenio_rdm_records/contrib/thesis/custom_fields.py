@@ -1,9 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2024 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2024 CERN.
+# SPDX-License-Identifier: MIT
+
 """Thesis specific custom fields.
 
 Implements the following fields:
@@ -16,7 +13,7 @@ Implements the following fields:
 from invenio_i18n import lazy_gettext as _
 from invenio_records_resources.services.custom_fields import BaseCF
 from marshmallow import fields
-from marshmallow_utils.fields import EDTFLevel2DateString, SanitizedUnicode
+from marshmallow_utils.fields import EDTFLevel2DateString, StrippedHTML
 
 
 class ThesisCF(BaseCF):
@@ -27,9 +24,9 @@ class ThesisCF(BaseCF):
         """Thesis fields definitions."""
         return fields.Nested(
             {
-                "university": SanitizedUnicode(),
-                "department": SanitizedUnicode(),
-                "type": SanitizedUnicode(),
+                "university": StrippedHTML(),
+                "department": StrippedHTML(),
+                "type": StrippedHTML(),
                 "date_submitted": EDTFLevel2DateString(),
                 "date_defended": EDTFLevel2DateString(),
             }
@@ -65,9 +62,10 @@ THESIS_CUSTOM_FIELDS_UI = {
         {
             "field": "thesis:thesis",
             "ui_widget": "Thesis",
+            "template": "thesis.html",
             "props": {
                 "label": _("Thesis"),
-                "icon": "university",
+                "labelIcon": "university",
                 "university": {
                     "label": _("Awarding university"),
                     "placeholder": "",

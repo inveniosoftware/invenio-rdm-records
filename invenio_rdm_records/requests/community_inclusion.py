@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2025 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2025 CERN.
+# SPDX-License-Identifier: MIT
 
 """Community addition request."""
 
@@ -11,14 +7,16 @@ from invenio_drafts_resources.services.records.uow import ParentRecordCommitOp
 from invenio_i18n import lazy_gettext as _
 from invenio_notifications.services.uow import NotificationOp
 from invenio_records_resources.services.uow import RecordIndexOp
-from invenio_requests.customizations import RequestType, actions
+from invenio_requests.customizations import actions
 
 from invenio_rdm_records.notifications.builders import (
     CommunityInclusionAcceptNotificationBuilder,
 )
+from invenio_rdm_records.requests.base import BaseRequest
 from invenio_rdm_records.services.errors import InvalidAccessRestrictions
 
 from ..proxies import current_rdm_records_service as service
+from ..requests.base import BaseRequest
 from ..services.errors import InvalidAccessRestrictions
 
 
@@ -93,7 +91,7 @@ class AcceptAction(actions.AcceptAction):
 #
 # Request
 #
-class CommunityInclusion(RequestType):
+class CommunityInclusion(BaseRequest):
     """Community inclusion request for adding a record to a community."""
 
     type_id = "community-inclusion"
@@ -125,8 +123,8 @@ def get_request_type(app):
     """Return the community inclusion request type from config.
 
     This function is only used to register the request type via the
-    ``invenio_requests.types`` entrypoint, and allow to customize the request type
-    class via the ``RDM_COMMUNITY_INCLUSION_REQUEST_CLS`` application config.
+    `invenio_requests.types` entrypoint, and allow to customize the request type
+    class via the `RDM_COMMUNITY_INCLUSION_REQUEST_CLS` application config.
     """
     if not app:
         return

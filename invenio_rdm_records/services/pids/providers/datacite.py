@@ -1,11 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021-2024 CERN.
-# Copyright (C) 2023 Northwestern University.
-# Copyright (C) 2023-2024 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021-2024 CERN.
+# SPDX-FileCopyrightText: 2023 Northwestern University.
+# SPDX-FileCopyrightText: 2023-2024 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """DataCite DOI Provider."""
 
@@ -25,7 +21,7 @@ from flask import current_app
 from invenio_i18n import lazy_gettext as _
 from invenio_pidstore.models import PIDStatus
 
-from ....resources.serializers import DataCite43JSONSerializer
+from ....resources.serializers import DataCite45JSONSerializer
 from ....utils import ChainObject
 from .base import PIDProvider
 
@@ -49,12 +45,33 @@ class DataCiteClient:
         config = ChainMap(self._config_overrides, current_app.config)
         return config.get(self.cfgkey(key), default)
 
-    def generate_doi(self, record):
-        """Generate a DOI."""
+    def generate_doi(self, record, **kwargs):
+        """Generate a DOI.
+
+        Uses the optional prefix argument or the default for the prefix.
+        Uses the configured format for the suffix.
+        """
         self.check_credentials()
-        prefix = self.cfg("prefix")
+        prefix = kwargs.get("prefix", self.cfg("prefix"))
         if not prefix:
             raise RuntimeError("Invalid DOI prefix configured.")
+
+        # Validate prefix against allowed prefixes
+        # Always allow the configured default prefix, optionally check against
+        # additional prefixes
+        default_prefix = self.cfg("prefix")
+        additional_prefixes = self.cfg("additional_prefixes")
+        if additional_prefixes is None:
+            allowed_prefixes = [default_prefix]
+        else:
+            allowed_prefixes = [default_prefix] + additional_prefixes
+
+        if prefix not in allowed_prefixes:
+            raise RuntimeError(
+                f"DOI prefix '{prefix}' is not in the list of allowed DataCite prefixes. "
+                f"Allowed prefixes: {', '.join(allowed_prefixes)}"
+            )
+
         doi_format = self.cfg("format", "{prefix}/{id}")
         if callable(doi_format):
             return doi_format(prefix, record)
@@ -112,7 +129,7 @@ class DataCitePIDProvider(PIDProvider):
             pid_type=pid_type,
             default_status=default_status,
         )
-        self.serializer = serializer or DataCite43JSONSerializer()
+        self.serializer = serializer or DataCite45JSONSerializer()
 
     @staticmethod
     def _log_errors(exception):
@@ -144,7 +161,7 @@ class DataCitePIDProvider(PIDProvider):
     def generate_id(self, record, **kwargs):
         """Generate a unique DOI."""
         # Delegate to client
-        return self.client.generate_doi(record)
+        return self.client.generate_doi(record, **kwargs)
 
     @classmethod
     def is_enabled(cls, app):
@@ -158,9 +175,12 @@ class DataCitePIDProvider(PIDProvider):
     def register(self, pid, record, **kwargs):
         """Register a DOI via the DataCite API.
 
-        :param pid: the PID to register.
-        :param record: the record metadata for the DOI.
-        :returns: `True` if is registered successfully.
+        Args:
+            pid: the PID to register.
+            record: the record metadata for the DOI.
+
+        Returns:
+            `True` if is registered successfully.
         """
         if isinstance(record, ChainObject):
             if record._child["access"]["record"] == "restricted":
@@ -189,9 +209,13 @@ class DataCitePIDProvider(PIDProvider):
         """Update metadata associated with a DOI.
 
         This can be called before/after a DOI is registered.
-        :param pid: the PID to register.
-        :param record: the record metadata for the DOI.
-        :returns: `True` if is updated successfully.
+
+        Args:
+            pid: the PID to register.
+            record: the record metadata for the DOI.
+
+        Returns:
+            `True` if is updated successfully.
         """
         hide = False
         if isinstance(record, ChainObject):
@@ -235,7 +259,9 @@ class DataCitePIDProvider(PIDProvider):
 
         If the PID has not been reserved then it's deleted only locally.
         Otherwise, also it's deleted also remotely.
-        :returns: `True` if is deleted successfully.
+
+        Returns:
+            `True` if is deleted successfully.
         """
         try:
             if pid.is_reserved():  # Delete only works for draft DOIs
@@ -255,10 +281,11 @@ class DataCitePIDProvider(PIDProvider):
     def validate(self, record, identifier=None, provider=None, **kwargs):
         """Validate the attributes of the identifier.
 
-        :returns: A tuple (success, errors). `success` is a bool that specifies
-                  if the validation was successful. `errors` is a list of
-                  error dicts of the form:
-                  `{"field": <field>, "messages: ["<msgA1>", ...]}`.
+        Returns:
+            A tuple (success, errors). `success` is a bool that specifies
+            if the validation was successful. `errors` is a list of
+            error dicts of the form:
+            `{"field": <field>, "messages: ["<msgA1>", ...]}`.
         """
         # success is unused, but naming it _ would interfere with lazy_gettext as _
         success, errors = super().validate(record, identifier, provider, **kwargs)

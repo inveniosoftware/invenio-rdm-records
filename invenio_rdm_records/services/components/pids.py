@@ -1,12 +1,8 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020 Northwestern University.
-# Copyright (C) 2021 TU Wien.
-# Copyright (C) 2021 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2024 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2021 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """RDM service component for PIDs."""
 
@@ -16,6 +12,7 @@ from flask import current_app
 from invenio_drafts_resources.services.records.components import ServiceComponent
 from invenio_drafts_resources.services.records.uow import ParentRecordCommitOp
 from invenio_i18n import lazy_gettext as _
+from invenio_pidstore.errors import PIDDoesNotExistError
 from invenio_records_resources.services.uow import TaskOp
 
 from ..errors import ValidationErrorWithMessageAsList
@@ -54,15 +51,20 @@ def validate_optional_doi(
 ):
     """Validate optional DOI.
 
-    :param draft: The draft record.
-    :param previous_published_record: The previous published record.
-    :param errors: List of draft validation errors to append to when saving a draft. Raise to emit errors on publish instead.
-    :raises ValidationErrorWithMessageAsList: If the DOI transition is not allowed and there is no errors object passed.
-    :return: The DOI transitions in the format:
+    Args:
+        draft: The draft record.
+        previous_published_record: The previous published record.
+        errors: List of draft validation errors to append to when saving a draft. Raise to emit errors on publish instead.
+
+    Returns:
+        The DOI transitions in the format:
         {
             "allowed_providers": [<list of allowed providers>],
             "message": <message to be shown in the UI for disallowed providers>
         }
+
+    Raises:
+        ValidationErrorWithMessageAsList: If the DOI transition is not allowed and there is no errors object passed.
     """
     sitename = current_app.config.get("THEME_SITENAME", "this repository")
     if transitions_config is None:
@@ -98,6 +100,21 @@ class PIDsComponent(ServiceComponent):
             *args,
             **kwargs,
         )
+
+    def _find_changed_pids_to_discard_from_source(self, source_pids, dest_pids):
+        """Finds PIDs that have changed between draft and record."""
+        changed_pids = {}
+        source_schemes = set(source_pids.keys())
+        dest_schemes = set(dest_pids.keys())
+        for scheme in source_schemes & dest_schemes:
+            dest_pid_value = dest_pids[scheme]["identifier"]
+            source_pid_value = source_pids[scheme]["identifier"]
+            if dest_pid_value != source_pid_value:
+                changed_pids[scheme] = source_pids[scheme]
+        # Also discard PIDs present on source but removed from dest
+        for scheme in source_schemes - dest_schemes:
+            changed_pids[scheme] = source_pids[scheme]
+        return changed_pids
 
     def create(self, identity, data=None, record=None, errors=None):
         """This method is called on draft creation.
@@ -143,12 +160,22 @@ class PIDsComponent(ServiceComponent):
         # ATTENTION: Delete draft is called both for published and unpublished
         # records. Hence, we cannot just delete all PIDs, but only the new
         # unregistered PIDs.
-        to_remove = copy(draft.get("pids", {}))
-        record_pids = record.get("pids", {}).keys() if record else []
-        for scheme in record_pids:
-            to_remove.pop(scheme)
-
-        self.service.pids.pid_manager.discard_all(to_remove)
+        draft_pids = draft.get("pids", {})
+        record_pids = copy(record.get("pids", {})) if record else {}
+        draft_schemes = set(draft_pids.keys())
+        record_schemes = set(record_pids.keys())
+        common_schemes = draft_schemes & record_schemes
+        changed_pids = (
+            self._find_changed_pids_to_discard_from_source(draft_pids, record_pids)
+            if record
+            else draft_pids  # discard all draft pids if no record
+        )
+        # If no changed pids are found, check to remove only pids that are not on the record
+        if not changed_pids:
+            changed_pids = {
+                scheme: draft_pids[scheme] for scheme in draft_schemes - common_schemes
+            }
+        self.service.pids.pid_manager.discard_all(changed_pids, record=draft)
         draft.pids = {}
 
     def publish(self, identity, draft=None, record=None):
@@ -182,16 +209,34 @@ class PIDsComponent(ServiceComponent):
         # Example: An external DOI (i.e. DOI not managed by us) can be changed
         # on a published record. Changes are handled by removing the old PID
         # and adding the new.
-        changed_pids = {}
-        for scheme in draft_schemes & record_schemes:
-            record_id = record_pids[scheme]["identifier"]
-            draft_id = draft_pids[scheme]["identifier"]
-            if record_id != draft_id:
-                changed_pids[scheme] = record_pids[scheme]
+        changed_pids = self._find_changed_pids_to_discard_from_source(
+            record_pids, draft_pids
+        )
+        # Required PIDs removed from the draft are restored below — keep them.
+        # Also keep removed PIDs that cannot be modified (e.g. a published managed
+        # DOI when doi is optional): discard would raise, and they stay sticky.
+        removed_schemes = record_schemes - draft_schemes
+        for scheme in removed_schemes:
+            if scheme not in changed_pids:
+                continue
+            if scheme in required_schemes:
+                changed_pids.pop(scheme, None)
+                continue
+            pid_attrs = changed_pids[scheme]
+            provider = self.service.pids.pid_manager._get_provider(
+                scheme, pid_attrs.get("provider")
+            )
+            try:
+                pid = provider.get(pid_attrs.get("identifier"))
+            except PIDDoesNotExistError:
+                changed_pids.pop(scheme, None)
+                continue
+            if not provider.can_modify(pid):
+                changed_pids.pop(scheme, None)
 
         self.service.pids.pid_manager.validate_restriction_level(draft)
 
-        self.service.pids.pid_manager.discard_all(changed_pids)
+        self.service.pids.pid_manager.discard_all(changed_pids, record=draft)
 
         # Determine schemes which are required, but not yet created.
         missing_required_schemes = required_schemes - record_schemes - draft_schemes
@@ -243,12 +288,14 @@ class PIDsComponent(ServiceComponent):
     def delete_record(self, identity, data=None, record=None, uow=None):
         """Process pids on delete record."""
         record_pids = copy(record.get("pids", {}))
-        self.service.pids.pid_manager.discard_all(record_pids, soft_delete=True)
+        self.service.pids.pid_manager.discard_all(
+            record_pids, soft_delete=True, record=record
+        )
 
     def restore_record(self, identity, record=None, uow=None):
         """Restore previously invalidated pids."""
         record_pids = copy(record.get("pids", {}))
-        self.service.pids.pid_manager.restore_all(record_pids)
+        self.service.pids.pid_manager.restore_all(record_pids, record=record)
 
 
 class ParentPIDsComponent(ServiceComponent):
@@ -285,6 +332,34 @@ class ParentPIDsComponent(ServiceComponent):
         #       already published records that don't have one (i.e. legacy records).
         # Create all missing PIDs (this happens only on first publish)
         missing_required_schemes = required_schemes - current_schemes
+
+        # Clean up any PIDs without identifier BEFORE adding new ones
+        # This handles cases where previous runs may have set provider/prefix without identifier
+        for scheme in list(current_pids.keys()):
+            if "identifier" not in current_pids[scheme]:
+                del current_pids[scheme]
+
+        # Copy provider and prefix from child record PIDs to ensure consistency
+        child_pids = draft.get("pids", {})
+        for scheme in missing_required_schemes:
+            # Only add provider/prefix info if:
+            # 1. Child has this PID type
+            # 2. Parent doesn't already have it in current_pids (after cleanup)
+            # 3. Parent doesn't have it in the actual record (defensive check)
+            if (
+                scheme in child_pids
+                and scheme not in current_pids
+                and not record.parent.pids.get(scheme)
+            ):
+                # Copy provider from child to parent
+                current_pids[scheme] = {
+                    "provider": child_pids[scheme].get("provider"),
+                }
+                # Extract prefix from the child's identifier
+                child_identifier = child_pids[scheme].get("identifier", "")
+                if child_identifier and "/" in child_identifier:
+                    current_pids[scheme]["prefix"] = child_identifier.split("/")[0]
+
         pids = self.service.pids.parent_pid_manager.create_all(
             record.parent,
             pids=current_pids,
@@ -313,7 +388,7 @@ class ParentPIDsComponent(ServiceComponent):
         parent_pids = copy(record.parent.get("pids", {}))
         if record_cls.next_latest_published_record_by_parent(record.parent) is None:
             self.service.pids.parent_pid_manager.discard_all(
-                parent_pids, soft_delete=True
+                parent_pids, soft_delete=True, record=record
             )
 
         # Async register/update tasks after transaction commit.
@@ -325,7 +400,7 @@ class ParentPIDsComponent(ServiceComponent):
     def restore_record(self, identity, record=None, uow=None):
         """Restore previously invalidated pids."""
         parent_pids = copy(record.parent.get("pids", {}))
-        self.service.pids.parent_pid_manager.restore_all(parent_pids)
+        self.service.pids.parent_pid_manager.restore_all(parent_pids, record=record)
 
         # Async register/update tasks after transaction commit.
         for scheme in parent_pids.keys():

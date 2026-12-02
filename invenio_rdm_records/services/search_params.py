@@ -1,10 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2024 CERN.
-#
-# Invenio-Rdm-Records is free software; you can redistribute it and/or
-# modify it under the terms of the MIT License; see LICENSE file for more
-# details.
+# SPDX-FileCopyrightText: 2023-2024 CERN.
+# SPDX-License-Identifier: MIT
 
 """Search parameter interpreter API."""
 
@@ -88,20 +83,20 @@ class MetricsParam(ParamInterpreter):
 
         Usage:
 
-        .. code-block:: python
-
-            "params": {
-                ...
-                "metrics": {
-                    "total_data": {
-                        "name": "total_data",
-                        "type": "sum",
-                        "kwargs": {
-                            "field": "files.totalbytes"
-                        }
+        ```python
+        "params": {
+            ...
+            "metrics": {
+                "total_data": {
+                    "name": "total_data",
+                    "type": "sum",
+                    "kwargs": {
+                        "field": "files.totalbytes"
                     }
                 }
             }
+        }
+        ```
         """
         value = params.pop("metrics", {})
         for key, metric_params in value.items():

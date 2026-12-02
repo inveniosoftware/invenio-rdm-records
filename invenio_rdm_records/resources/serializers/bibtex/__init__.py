@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 CERN
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 CERN
+# SPDX-License-Identifier: MIT
 
 """BibTex Serializer for Invenio RDM Records."""
 
@@ -23,7 +19,7 @@ class BibtexSerializer(MarshmallowSerializer):
             object_schema_cls=BibTexSchema,
             list_schema_cls=BaseListSchema,
             encoder=self.bibtex_tostring,
-            **options
+            **options,
         )
 
     @classmethod

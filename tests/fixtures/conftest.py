@@ -1,10 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021 CERN.
-# Copyright (C) 2021 Northwestern University.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021 CERN.
+# SPDX-FileCopyrightText: 2021 Northwestern University.
+# SPDX-License-Identifier: MIT
 
 """Test fixtures for application vocabulary fixtures."""
 
@@ -34,6 +30,11 @@ def admin_role(db):
 def extra_entry_points():
     """Vocabularies entry points."""
     return {
+        "invenio_administration.views": [
+            "invenio_app_rdm_records_list = tests.mock_module.administration:RecordAdminListView",
+            "invenio_app_rdm_drafts_list = tests.mock_module.administration:DraftAdminListView",
+            "invenio_requests_user_moderation_list = tests.mock_module.administration:UserModerationListView",
+        ],
         "invenio_rdm_records.fixtures": [
             "vocabularies_A = tests.fixtures.mock_module_A.fixtures.vocabularies",
             "vocabularies_B = tests.fixtures.mock_module_B.fixtures.vocabularies",

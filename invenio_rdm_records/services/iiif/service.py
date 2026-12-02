@@ -1,11 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2024 CERN.
-# Copyright (C) 2022 Universität Hamburg.
-# Copyright (C) 2023 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2024 CERN.
+# SPDX-FileCopyrightText: 2022 Universität Hamburg.
+# SPDX-FileCopyrightText: 2023 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """IIIF Service."""
 
@@ -13,10 +9,16 @@ import importlib.metadata as metadata
 import io
 
 from flask_iiif.api import IIIFImageAPIWrapper
+from flask_iiif.errors import MultimediaError
+from invenio_i18n import lazy_gettext as _
 from invenio_records_resources.services import Service
+from PIL import Image as PILImage
+
+from ..errors import IdentifierShapeException
 
 try:
     metadata.distribution("wand")
+    from wand.exceptions import DelegateError
     from wand.image import Image
 
     HAS_IMAGEMAGICK = True
@@ -36,6 +38,30 @@ except OSError:
     HAS_VIPS = False
 
 
+def _flatten_on_white(fp):
+    """Return the given image with its transparency flattened onto white.
+
+    Images without transparency are returned unchanged.
+    """
+    try:
+        image = PILImage.open(fp)
+    except (PILImage.UnidentifiedImageError, OSError):
+        fp.seek(0)
+        return fp
+
+    if image.mode not in ("RGBA", "LA", "PA") and "transparency" not in image.info:
+        fp.seek(0)
+        return fp
+
+    flattened = PILImage.new("RGBA", image.size, (255, 255, 255, 255))
+    flattened.alpha_composite(image.convert("RGBA"))
+    buffer = io.BytesIO()
+    flattened.convert("RGB").save(buffer, format="PNG")
+    buffer.seek(0)
+    fp.close()
+    return buffer
+
+
 class IIIFService(Service):
     """IIIF service.
 
@@ -51,18 +77,28 @@ class IIIFService(Service):
     def _iiif_uuid(self, uuid):
         """Split the uuid content.
 
-        We assume the uuid is build as ``<record|draft>:<pid_value>``.
+        We assume the uuid is build as `<record|draft>:<pid_value>`.
         """
-        type_, id_ = uuid.split(":", 1)
-        return type_, id_
+        try:
+            type_, id_ = uuid.split(":")
+            return type_, id_
+
+        except ValueError as e:
+            raise IdentifierShapeException(uuid, "<record|draft>:<pid_value>") from e
 
     def _iiif_image_uuid(self, uuid):
         """Split the uuid content.
 
-        We assume the uuid is build as ``<record|draft>:<pid_value>:<key>``.
+        We assume the uuid is build as `<record|draft>:<pid_value>:<key>`.
         """
-        type_, id_, key = uuid.split(":", 2)
-        return type_, id_, key
+        try:
+            type_, id_, key = uuid.split(":", 2)
+            return type_, id_, key
+
+        except ValueError as e:
+            raise IdentifierShapeException(
+                uuid, "<record|draft>:<pid_value>:<key>"
+            ) from e
 
     def file_service(self, type_):
         """Get the correct instance of the file service, draft vs record."""
@@ -92,8 +128,10 @@ class IIIFService(Service):
 
     def _open_image(self, file_):
         fp = file_.get_stream("rb")
+        mimetype = file_.data["mimetype"]
+        is_pdf = mimetype == "application/pdf"
         # If the file is not a PDF or text, return the file
-        if file_.data["mimetype"] not in {"application/pdf", "text/plain"}:
+        if mimetype not in {"application/pdf", "text/plain"}:
             return fp
 
         # If Wand (ImageMagick) or PyVIPS is installed, extract the first page
@@ -112,26 +150,51 @@ class IIIFService(Service):
             # Convert to memory to be able to return a file-like object
             first_page_buf = io.BytesIO(first_page.write_to_memory())
             fp.close()
+            if is_pdf:
+                # PDF pages have no background of their own, so they render
+                # transparent; flatten onto white like a PDF viewer does, as
+                # otherwise transparent areas turn black in JPEG output.
+                first_page_buf = _flatten_on_white(first_page_buf)
             return first_page_buf
         elif HAS_IMAGEMAGICK:
-            first_page = Image(blob=fp)
-            first_page_buf = io.BytesIO()
-            with first_page.convert(format="png") as converted:
-                converted.save(file=first_page_buf)
-            first_page_buf.seek(0)
-            fp.close()
-            return first_page_buf
+            try:
+                # Only read the first page; otherwise ImageMagick renders every
+                # page of the PDF into memory.
+                if is_pdf:
+                    first_page = Image(blob=fp, format="pdf[0]")
+                else:
+                    first_page = Image(blob=fp)
+                first_page_buf = io.BytesIO()
+                with first_page.convert(format="png") as converted:
+                    converted.save(file=first_page_buf)
+                first_page_buf.seek(0)
+                fp.close()
+                if is_pdf:
+                    first_page_buf = _flatten_on_white(first_page_buf)
+                return first_page_buf
+
+            except DelegateError as e:
+                # This can happen with unsupported file types; e.g. it has been observed
+                # with PDF files
+                raise MultimediaError(
+                    _(
+                        "The requested file cannot be transformed into PNG: %(filename)s",
+                        filename=file_["key"],
+                    )
+                )
 
         return fp
 
     def get_file(self, identity, uuid, key=None):
-        """Get the file for the given ``uuid``.
+        """Get the file for the given `uuid`.
 
-        If the ``uuid`` has the shape ``<record|draft>:<pid_value>:<key>``, then the
-        ``key`` argument is ignored.
-        If it is of the shape ``<record|draft>:<pid_value>`` however, the ``key``
+        If the `uuid` has the shape `<record|draft>:<pid_value>:<key>`, then the
+        `key` argument is ignored.
+        If it is of the shape `<record|draft>:<pid_value>` however, the `key`
         argument is required.
-        :raises FileKeyNotFoundError: If the record has no file for the ``key``
+
+        Raises:
+            FileKeyNotFoundError: If the record has no file for the `key`
         """
         if key:
             type_, id_ = self._iiif_uuid(uuid)
@@ -154,7 +217,8 @@ class IIIFService(Service):
     ):
         """Run the IIIF image API workflow.
 
-        :raises FileKeyNotFoundError: If the record has no file for the ``key``
+        Raises:
+            FileKeyNotFoundError: If the record has no file for the `key`
         """
         # Validate IIIF parameters
         IIIFImageAPIWrapper.validate_api(

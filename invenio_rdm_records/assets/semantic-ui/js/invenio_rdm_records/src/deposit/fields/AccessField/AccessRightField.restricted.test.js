@@ -1,14 +1,12 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
-import React from "react";
 import { Formik } from "formik";
 import { render, unmountComponentAtNode } from "react-dom";
-import { act } from "react-dom/test-utils";
+import { act } from "react";
 import { AccessRightFieldCmp } from "./AccessRightField";
 import "@testing-library/jest-dom/extend-expect";
 

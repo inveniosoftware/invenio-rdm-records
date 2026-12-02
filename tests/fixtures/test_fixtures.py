@@ -1,10 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021-2024 CERN.
-# Copyright (C) 2021 Northwestern University.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021-2024 CERN.
+# SPDX-FileCopyrightText: 2021 Northwestern University.
+# SPDX-License-Identifier: MIT
+
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -238,9 +235,10 @@ def test_load_communities(app, db, location):
 
     # make sure the right logo was uploaded for community1
     logo = service.read_logo(system_identity, community1_id)
-    with logo.open_stream("rb") as fs1, open(
-        Path(communities.logo_path) / "community1.png", "rb"
-    ) as fs2:
+    with (
+        logo.open_stream("rb") as fs1,
+        open(Path(communities.logo_path) / "community1.png", "rb") as fs2,
+    ):
         assert fs1.read() == fs2.read()
 
     # make sure community2 has no logo

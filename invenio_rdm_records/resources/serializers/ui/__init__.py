@@ -1,10 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020 CERN.
-# Copyright (C) 2020 Northwestern University.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Record response serializers."""
 
@@ -23,5 +20,4 @@ class UIJSONSerializer(MarshmallowSerializer):
             format_serializer_cls=JSONSerializer,
             object_schema_cls=UIRecordSchema,
             list_schema_cls=BaseListSchema,
-            schema_context={"object_key": "ui"},
         )

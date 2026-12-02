@@ -1,9 +1,8 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 import FakeTimers from "@sinonjs/fake-timers";
 import { DepositFileApiClient } from "./DepositApiClient";
@@ -37,6 +36,7 @@ class FakeFileApiClient extends DepositFileApiClient {
 }
 
 let fakeOnUploadAdded;
+let fakeOnUploadInitialized;
 let fakeOnUploadStarted;
 let fakeOnUploadProgress;
 let fakeOnUploadCompleted;
@@ -45,6 +45,9 @@ let fakeOnUploadFailed;
 class FakeProgressNotifier extends UploadProgressNotifier {
   onUploadAdded(filename) {
     fakeOnUploadAdded(filename);
+  }
+  onUploadInitialized(filename, links) {
+    fakeOnUploadInitialized(filename, links);
   }
   onUploadStarted(filename, cancelFunc) {
     fakeOnUploadStarted(filename, cancelFunc);
@@ -78,6 +81,7 @@ beforeEach(() => {
   fakeApiDeleteFile = jest.fn();
 
   fakeOnUploadAdded = jest.fn();
+  fakeOnUploadInitialized = jest.fn();
   fakeOnUploadStarted = jest.fn();
   fakeOnUploadProgress = jest.fn();
   fakeOnUploadCompleted = jest.fn();

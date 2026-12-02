@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021-2024 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021-2024 CERN.
+# SPDX-License-Identifier: MIT
 
 """Module tests."""
 
@@ -184,7 +180,10 @@ def test_review_errors(
 
     # Invalid request type
     minimal_record["parent"] = {
-        "review": {"type": "invalid", "receiver": {"community": community.data["id"]}}
+        "review": {
+            "type": "invalid",
+            "receiver": {"community": community.data["id"]},
+        }
     }
     draft = client.post("/records", headers=headers, json=minimal_record)
     assert draft.status_code == 400

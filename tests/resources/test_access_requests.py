@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 TU Wien.
+# SPDX-License-Identifier: MIT
 
 """Testing the workflow for access requests."""
 
@@ -12,6 +8,7 @@ import io
 import re
 import urllib
 
+import pytest
 from flask_principal import UserNeed
 from flask_security import login_user
 from invenio_access.permissions import (
@@ -29,8 +26,34 @@ from invenio_rdm_records.proxies import current_rdm_records_service as service
 from invenio_rdm_records.requests.access import AccessRequestTokenNeed
 
 
-def test_simple_guest_access_request_flow(running_app, client, users, minimal_record):
+@pytest.mark.parametrize(
+    ("show_emojis", "owner_subject", "guest_subject"),
+    [
+        (
+            None,
+            "📥 New access request for your record 'A Romans story'",
+            "📥 Your access request was submitted successfully",
+        ),
+        (
+            False,
+            "New access request for your record 'A Romans story'",
+            "Your access request was submitted successfully",
+        ),
+    ],
+)
+def test_simple_guest_access_request_flow(
+    running_app,
+    client,
+    users,
+    minimal_record,
+    show_emojis,
+    owner_subject,
+    guest_subject,
+):
     """Test a the simple guest-based access request flow."""
+    if show_emojis is not None:
+        running_app.app.config["NOTIFICATIONS_SHOW_EMOJIS"] = show_emojis
+
     with running_app.app.extensions["mail"].record_messages() as outbox:
         # Log in a user (whose ID we need later)
         record_owner, _ = users
@@ -98,23 +121,27 @@ def test_simple_guest_access_request_flow(running_app, client, users, minimal_re
             identity=guest_identity, token=args["access_request_token"]
         )
 
-        assert len(outbox) == 2
-        submit_message = outbox[1]
-        # TODO: update to `req["links"]["self_html"]` when addressing https://github.com/inveniosoftware/invenio-rdm-records/issues/1327
-        assert "/me/requests/{}".format(request.id) in submit_message.html
+        assert f"/access/requests/{request.id}" in request.links["self_html"]
+        assert len(outbox) == 3
+        owner_submit_message = outbox[1]
+        assert owner_submit_message.subject == owner_subject
+
+        guest_submit_message = outbox[2]
+        assert guest_submit_message.subject == guest_subject
+        assert request["links"]["self_html"] in guest_submit_message.html
         # Following is a 1-off test of invenio_url_for in Jinja settings + dynamic
         # blueprint route registration (decorator style within a function). Good to keep
         # as a smoke test.
         assert (
             "https://127.0.0.1:5000/account/settings/notifications"
-            in submit_message.html
+            in guest_submit_message.html
         )
 
         # Accept the request
         # This is expected to send out another email, containing the new secret link
         current_requests_service.execute_action(identity, request.id, "accept", data={})
-        assert len(outbox) == 3
-        success_message = outbox[2]
+        assert len(outbox) == 4
+        success_message = outbox[3]
         match = link_regex.search(str(success_message.body))
         assert match
         access_url = match.group(1)
@@ -194,12 +221,12 @@ def test_simple_user_access_request_flow(running_app, client, users, minimal_rec
                 "full_name": "ABC",
             },
         )
-        request_id = response.json["id"]
         assert response.status_code == 200
+        request_id = response.json["id"]
+        assert f"/me/requests/{request_id}" in response.json["links"]["self_html"]
         assert len(outbox) == 1
         submit_message = outbox[0]
-        # TODO: update to `req["links"]["self_html"]` when addressing https://github.com/inveniosoftware/invenio-rdm-records/issues/1327
-        assert "/me/requests/{}".format(request_id) in submit_message.html
+        assert response.json["links"]["self_html"] in submit_message.html
 
         # The record owner approves the access request
         current_requests_service.execute_action(identity, request_id, "accept", data={})
@@ -331,7 +358,7 @@ def test_access_grant_for_role(
                 {
                     "subject": {
                         "type": "role",
-                        "id": str(role.name),
+                        "id": str(role.id),
                     },
                     "permission": "view",
                 }

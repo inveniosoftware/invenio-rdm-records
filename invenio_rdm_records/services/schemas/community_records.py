@@ -1,14 +1,13 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 CERN.
+# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-FileCopyrightText: 2026 KTH Royal Institute of Technology.
+# SPDX-License-Identifier: MIT
 
 """Community records schema."""
 
 from invenio_i18n import lazy_gettext as _
 from marshmallow import Schema, ValidationError, fields, validate, validates
+from marshmallow_utils.context import context_schema
 
 
 class RecordSchema(Schema):
@@ -27,13 +26,12 @@ class CommunityRecordsSchema(Schema):
     @validates("records")
     def validate_records(self, value):
         """Validate communities."""
-        max_number = self.context["max_number"]
+        max_number = context_schema.get()["max_number"]
         if max_number < len(value):
             raise ValidationError(
                 _(
-                    "Too many records passed, {max_number} max allowed.".format(
-                        max_number=max_number
-                    )
+                    "Too many records passed, %(max_number)s max allowed.",
+                    max_number=max_number,
                 )
             )
 
@@ -48,5 +46,5 @@ class CommunityRecordsSchema(Schema):
 
         if duplicated:
             raise ValidationError(
-                _("Duplicated records {rec_ids}.".format(rec_ids=duplicated))
+                _("Duplicated records %(rec_ids)s.", rec_ids=duplicated)
             )

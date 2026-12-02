@@ -1,12 +1,10 @@
-# -*- coding: utf-8 -*-
-#
-# This file is part of Invenio.
-# Copyright (C) 2021 TU Wien.
-#
-# Invenio is free software; you can redistribute it and/or modify it
-# under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Embargo class for the access system field."""
+
+from datetime import datetime, timezone
 
 import arrow
 
@@ -32,7 +30,7 @@ class Embargo:
         elif self.until is None:
             return False
 
-        return arrow.utcnow().datetime < self.until
+        return datetime.now(timezone.utc) < self.until
 
     @active.setter
     def active(self, value):
@@ -42,11 +40,11 @@ class Embargo:
     def _lift(self):
         """Internal method to lift the embargo.
 
-        Returns ``True`` if the embargo was actually lifted (i.e. it was
+        Returns `True` if the embargo was actually lifted (i.e. it was
         expired but still marked as active).
         """
         if self.until is not None:
-            if arrow.utcnow().datetime > self.until:
+            if datetime.now(timezone.utc) > self.until:
                 was_active = bool(self._active)
                 self.active = False
                 return was_active

@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2025 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2025 CERN.
+# SPDX-License-Identifier: MIT
 
 """Resources serializers tests."""
 
@@ -107,20 +103,14 @@ def test_dcat_serializer(running_app, full_record_to_dict):
         'rdf:datatype="http://www.w3.org/2001/XMLSchema#string">111023</dct:identifier>\n'
         "        <dct:title>Launching of the research program on meaning "
         "processing</dct:title>\n"
-        "        <citedcat:isAwardedBy>\n"
-        "          <foaf:Organization>\n"
-        "            <dct:identifier "
-        'rdf:datatype="http://www.w3.org/2001/XMLSchema#string"/>\n'
-        "            <foaf:name>European Commission</foaf:name>\n"
-        "          </foaf:Organization>\n"
-        "        </citedcat:isAwardedBy>\n"
+        '        <citedcat:isAwardedBy rdf:resource="https://ror.org/00k4n6c32"/>\n'
         "      </foaf:Project>\n"
         "    </citedcat:isFundedBy>\n"
+        '    <citedcat:funder rdf:resource="https://ror.org/00k4n6c32"/>\n'
         "    <citedcat:funder>\n"
         "      <foaf:Organization>\n"
-        "        <dct:identifier "
-        'rdf:datatype="http://www.w3.org/2001/XMLSchema#string"/>\n'
-        "        <foaf:name>European Commission</foaf:name>\n"
+        '        <dct:identifier rdf:datatype="http://www.w3.org/2001/XMLSchema#string"/>\n'
+        "        <foaf:name>Caltech Library</foaf:name>\n"
         "      </foaf:Organization>\n"
         "    </citedcat:funder>\n"
         "    <dct:contributor>\n"
@@ -261,4 +251,4 @@ def test_dcat_serializer(running_app, full_record_to_dict):
 
     serializer = DCATSerializer()
     serialized_record = serializer.serialize_object(full_record_to_dict)
-    assert expected_data == serialized_record
+    assert serialized_record == expected_data

@@ -1,0 +1,19 @@
+{#
+  SPDX-FileCopyrightText: 2026 CERN.
+  SPDX-License-Identifier: MIT
+#}
+
+{%- extends "invenio_vcs/settings/index.html" %}
+
+{%- block settings_content %}
+  {{ super() }}
+  <div
+    id="invenio-vcs-communities-app"
+    data-community-required-to-publish='{{ config.RDM_COMMUNITY_REQUIRED_TO_PUBLISH }}'
+  ></div>
+{%- endblock %}
+
+{%- block javascript %}
+  {{ super() }}
+  {{ webpack['invenio-vcs-with-communities.js'] }}
+{%- endblock %}

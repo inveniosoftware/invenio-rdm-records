@@ -1,15 +1,15 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020 CERN.
-# Copyright (C) 2020 Northwestern University.
-# Copyright (C) 2023 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2026 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2023-2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Record response serializers."""
 
+from urllib.parse import quote
+
 from babel_edtf import format_edtf
+from flask import current_app, request
+from flask_login import current_user
 from invenio_i18n import get_locale
 from invenio_i18n import gettext as _
 from marshmallow import fields
@@ -97,16 +97,27 @@ class UIObjectAccessStatus(UIAccessStatus):
                     }
                 )
         else:
+            if request and current_user.is_anonymous:
+                login_page = (
+                    current_app.config.get("SECURITY_LOGIN_URL")
+                    or current_app.extensions["security"].login_url
+                )
+                login_url = f"{login_page}?next={quote(request.path)}"
+                restricted_message = _(
+                    "The record is publicly accessible, but files are restricted. "
+                    '<a href="%(login_url)s">Log in</a> to check if you have access.'
+                ) % {"login_url": login_url}
+            else:
+                restricted_message = _(
+                    "The record is publicly accessible, but files are restricted to users with access."
+                )
             options.update(
                 {
                     AccessStatusEnum.EMBARGOED: _(
                         "The files will be made publicly available on %(date)s."
                     )
                     % {"date": self.embargo_date},
-                    AccessStatusEnum.RESTRICTED: _(
-                        "The record is publicly accessible, but files are "
-                        "restricted to users with access."
-                    ),
+                    AccessStatusEnum.RESTRICTED: restricted_message,
                 }
             )
 
@@ -131,7 +142,7 @@ class UIObjectAccessStatus(UIAccessStatus):
         }.get(self.access_status)
 
 
-class AccessStatusField(fields.Field):
+class AccessStatusField(fields.Raw):
     """Record access status."""
 
     def _serialize(self, value, attr, obj, **kwargs):

@@ -1,15 +1,13 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2024 CERN.
-# Copyright (C) 2024      Graz University of Technology.
-# Copyright (C) 2024      KTH Royal Institute of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2026 CERN.
+# SPDX-FileCopyrightText: 2024 Graz University of Technology.
+# SPDX-FileCopyrightText: 2024 KTH Royal Institute of Technology.
+# SPDX-FileCopyrightText: 2026 TU Wien.
+# SPDX-License-Identifier: MIT
 
 """RDM Record Communities Service."""
 
 from flask import current_app
+from flask_principal import AnonymousIdentity
 from invenio_access.permissions import system_identity
 from invenio_communities.proxies import current_communities
 from invenio_drafts_resources.services.records.uow import ParentRecordCommitOp
@@ -34,7 +32,7 @@ from sqlalchemy.orm.exc import NoResultFound
 
 from ...notifications.builders import CommunityInclusionSubmittedNotificationBuilder
 from ...proxies import current_rdm_records, current_rdm_records_service
-from ...requests import CommunityInclusion
+from ...requests import CommunityInclusion, CommunitySubmission
 from ..errors import (
     CannotRemoveCommunityError,
     CommunityAlreadyExists,
@@ -51,15 +49,23 @@ class RecordCommunitiesService(Service, RecordIndexerMixin):
     The communities service is in charge of managing communities of a given record.
     """
 
+    def __init__(self, config):
+        """Constructor."""
+        super().__init__(config)
+        self._schema = ServiceSchemaWrapper(self, schema=self.config.schema)
+        self._communities_schema = ServiceSchemaWrapper(
+            self, schema=self.config.communities_schema
+        )
+
     @property
     def schema(self):
         """Returns the data schema instance."""
-        return ServiceSchemaWrapper(self, schema=self.config.schema)
+        return self._schema
 
     @property
     def communities_schema(self):
         """Returns the communities schema instance."""
-        return ServiceSchemaWrapper(self, schema=self.config.communities_schema)
+        return self._communities_schema
 
     @property
     def record_cls(self):
@@ -149,6 +155,11 @@ class RecordCommunitiesService(Service, RecordIndexerMixin):
         record = self.record_cls.pid.resolve(id_)
         self.require_permission(identity, "add_community", record=record)
 
+        # Run components
+        self.run_components(
+            "add_community", identity, record=record, communities=communities, uow=uow
+        )
+
         processed = []
         for community in communities:
             community_id = community["id"]
@@ -204,16 +215,21 @@ class RecordCommunitiesService(Service, RecordIndexerMixin):
 
         return processed, errors
 
-    def _remove(self, identity, community_id, record):
+    def _remove(self, identity, community, record, valid_data, errors, uow):
         """Remove a community from the record."""
+        community_id = community["id"]
         if community_id not in record.parent.communities.ids:
             raise RecordCommunityMissing(record.id, community_id)
 
         try:
             self.require_permission(
-                identity, "remove_community", record=record, community_id=community_id
+                identity,
+                "remove_community_from_record",
+                record=record,
+                community_id=community_id,
             )
-            # By default, admin/superuser has permission to do everything, so PermissionDeniedError won't be raised for admin in any case
+            # By default, admin/superuser has permission to do everything,
+            # so PermissionDeniedError won't be raised for admin in any case
         except PermissionDeniedError as exc:
             # If permission is denied, determine which error to raise, based on config
             community_required = current_app.config["RDM_COMMUNITY_REQUIRED_TO_PUBLISH"]
@@ -224,7 +240,19 @@ class RecordCommunitiesService(Service, RecordIndexerMixin):
                 # If the config wasn't enabled, then raise the PermissionDeniedError
                 raise exc
 
-        # Default community is deleted when the exact same community is removed from the record
+        # Run components
+        self.run_components(
+            "remove_community_from_record",
+            identity,
+            record=record,
+            community=community,
+            valid_data=valid_data,
+            errors=errors,
+            uow=uow,
+        )
+
+        # Default community is deleted when the exact same community is
+        # removed from the record
         record.parent.communities.remove(community_id)
 
     @unit_of_work()
@@ -241,11 +269,12 @@ class RecordCommunitiesService(Service, RecordIndexerMixin):
             raise_errors=True,
         )
         communities = valid_data["communities"]
+
         processed = []
         for community in communities:
             community_id = community["id"]
             try:
-                self._remove(identity, community_id, record)
+                self._remove(identity, community, record, valid_data, errors, uow)
                 processed.append({"community": community_id})
             except (
                 RecordCommunityMissing,
@@ -391,6 +420,16 @@ class RecordCommunitiesService(Service, RecordIndexerMixin):
         default_community_id = valid_data.get("default", {}).get("id") or None
         record.parent.communities.default = default_community_id
 
+        # Run components
+        self.run_components(
+            "set_default",
+            identity,
+            record=record,
+            default_community_id=default_community_id,
+            valid_data=valid_data,
+            uow=uow,
+        )
+
         uow.register(
             ParentRecordCommitOp(
                 record.parent,
@@ -404,18 +443,31 @@ class RecordCommunitiesService(Service, RecordIndexerMixin):
     def bulk_add(self, identity, community_id, record_ids, set_default=False, uow=None):
         """Bulk adds records to a community.
 
-        :param identity: The identity performing the action.
-        :param community_id: The ID of the community.
-        :param record_ids: List of record IDs to be added to the community.
-        :param set_default: Whether to set the community as default for the added records.
+        Args:
+            identity: The identity performing the action.
+            community_id: The ID of the community.
+            record_ids: List of record IDs to be added to the community.
+            set_default: Whether to set the community as default for the added records.
         """
         self.require_permission(identity, "bulk_add")
         errors = []
+
+        # Run components
+        # mutable set_default_flag allows components to modify the set_default value
+        set_default_flag = {"value": set_default}
+        self.run_components(
+            "bulk_add",
+            identity,
+            community_id=community_id,
+            record_ids=record_ids,
+            set_default=set_default_flag,
+            uow=uow,
+        )
+
         for record_id in record_ids:
             record = self.record_cls.pid.resolve(record_id)
             community = current_communities.service.record_cls.pid.resolve(community_id)
 
-            set_default = set_default or not record.parent.communities
             already_included = community.id in record.parent.communities
             if already_included:
                 errors.append(
@@ -436,6 +488,7 @@ class RecordCommunitiesService(Service, RecordIndexerMixin):
             if parent_community and not already_in_parent:
                 record.parent.communities.add(parent_community, request=None)
 
+            set_default = set_default_flag["value"] or not record.parent.communities
             record.parent.communities.add(community, request=None, default=set_default)
 
             # Commit and bulk re-index everything
@@ -447,3 +500,66 @@ class RecordCommunitiesService(Service, RecordIndexerMixin):
                 )
             )
         return errors
+
+    def get_record_requests(self, identity, record):
+        """Get community requests of the given record readable by the identity.
+
+        Returns only requests the identity has permission to read, so that
+        request reviewers (who have can_read but not can_review on the record)
+        also see the relevant requests.
+
+        Args:
+            identity: The identity performing the action.
+            record: The record (RecordItem) to get the community requests for.
+
+        Output: {<Community-UUID>: <Request-UUID>}
+        """
+        if type(identity) is AnonymousIdentity:
+            return {}
+
+        # Accepted requests are read from the parent record directly — reliable
+        # and not subject to search pagination limits. A secondary search filters
+        # them down to only those the identity can read.
+        parent = record._record.parent
+        community_requests = {
+            str(req.community_id): str(req.request_id)
+            for req in parent.communities.get_requests()
+        }
+        if community_requests:
+            readable_requests = current_requests_service.search(
+                identity,
+                extra_filter=dsl.Q("ids", values=list(community_requests.values())),
+            )
+            readable_requests_ids = {r["id"] for r in readable_requests}
+            community_requests = {
+                c_id: r_id
+                for c_id, r_id in community_requests.items()
+                if r_id in readable_requests_ids
+            }
+
+        # Active inclusion/submission requests override accepted ones for the
+        # same community. search() applies can_read query filters, so reviewers
+        # are included automatically when REQUESTS_REVIEWERS_ENABLED=True.
+        record_requests = current_requests_service.search(
+            identity,
+            extra_filter=dsl.Q(
+                "bool",
+                must=[
+                    dsl.Q("term", **{"topic.record": record.id}),
+                    dsl.Q(
+                        "terms",
+                        **{
+                            "type": [
+                                CommunityInclusion.type_id,
+                                CommunitySubmission.type_id,
+                            ]
+                        },
+                    ),
+                ],
+            ),
+            params={"sort": "oldest"},
+        )
+        community_requests.update(
+            {r["receiver"]["community"]: r["id"] for r in record_requests}
+        )
+        return community_requests

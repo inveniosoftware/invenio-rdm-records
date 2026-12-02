@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2024 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2024 CERN.
+# SPDX-License-Identifier: MIT
 
 """Resources serializers test fixtures."""
 
@@ -78,6 +74,9 @@ def full_record_to_dict():
                     "ext": "txt",
                     "id": "d22bde05-5a36-48a3-86a7-acf2c4bb6f64",
                     "key": "test.txt",
+                    "links": {
+                        "content": "https://127.0.0.1:5000/api/records/12345-abcde/files/test.txt/content",
+                    },
                     "metadata": None,
                     "mimetype": "text/plain",
                     "size": 9,
@@ -99,7 +98,7 @@ def full_record_to_dict():
             "archive_media": "https://127.0.0.1:5000/api/records/12345-abcde/media-files-archive",  # noqa
             "communities": "https://127.0.0.1:5000/api/records/12345-abcde/communities",
             "communities-suggestions": "https://127.0.0.1:5000/api/records/12345-abcde/communities-suggestions",  # noqa
-            "doi": "https://handle.stage.datacite.org/10.1234/inveniordm.1234",
+            "doi": "https://handle.test.datacite.org/10.1234/inveniordm.1234",
             "draft": "https://127.0.0.1:5000/api/records/12345-abcde/draft",
             "files": "https://127.0.0.1:5000/api/records/12345-abcde/files",
             "latest": "https://127.0.0.1:5000/api/records/12345-abcde/versions/latest",
@@ -274,6 +273,9 @@ def full_record_to_dict():
                         "name": "European Commission",
                     },
                 },
+                {
+                    "funder": {"name": "Caltech Library"},
+                },
             ],
             "identifiers": [
                 {
@@ -310,7 +312,7 @@ def full_record_to_dict():
                         },
                         "identifiers": [
                             {
-                                "identifier": "12345abcde",
+                                "identifier": "Q39",
                                 "scheme": "wikidata",
                             },
                             {
@@ -501,7 +503,7 @@ def minimal_record_to_dict():
             "archive_media": "https://127.0.0.1:5000/api/records/67890-fghij/media-files-archive",  # noqa
             "communities": "https://127.0.0.1:5000/api/records/67890-fghij/communities",
             "communities-suggestions": "https://127.0.0.1:5000/api/records/67890-fghij/communities-suggestions",  # noqa
-            "doi": "https://handle.stage.datacite.org/10.1234/67890-fghij",
+            "doi": "https://handle.test.datacite.org/10.1234/67890-fghij",
             "draft": "https://127.0.0.1:5000/api/records/67890-fghij/draft",
             "files": "https://127.0.0.1:5000/api/records/67890-fghij/files",
             "latest": "https://127.0.0.1:5000/api/records/67890-fghij/versions/latest",

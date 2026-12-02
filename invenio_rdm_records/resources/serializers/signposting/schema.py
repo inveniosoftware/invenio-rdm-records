@@ -1,12 +1,12 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 Northwestern University.
-# Copyright (C) 2024-2025 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2026 Northwestern University.
+# SPDX-FileCopyrightText: 2024-2025 CERN.
+# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Signposting schemas."""
+
+import re
+from urllib.parse import SplitResult, parse_qsl, quote, urlencode, urlsplit
 
 import idutils
 from invenio_base import invenio_url_for
@@ -69,9 +69,9 @@ class LandingPageSchema(Schema):
         from invenio_rdm_records.resources.config import record_serializers
 
         result = [
-            {"href": obj["links"]["self"], "type": mimetype}
+            self._serialize_typed_link(obj["links"]["self"], mimetype)
             for mimetype in sorted(record_serializers)
-            # Remove the linkset serializer, so that the linkset does not link to itself.
+            # Remove the linkset serializer, so that the linkset does not link to itself
             if mimetype != "application/linkset+json"
         ]
 
@@ -82,25 +82,49 @@ class LandingPageSchema(Schema):
         file_entries = obj.get("files", {}).get("entries", {})
 
         result = [
-            {
-                "href": invenio_url_for(
+            self._serialize_typed_link(
+                invenio_url_for(
                     "invenio_app_rdm_records.record_file_download",
                     pid_value=obj["id"],
                     filename=entry["key"],
                 ),
-                "type": entry["mimetype"],
-            }
+                entry["mimetype"],
+            )
             for entry in file_entries.values()
         ]
 
         return result or missing
+
+    def _serialize_typed_link(self, href, mimetype):
+        """Serialize href and mimetype to a typed link dict.
+
+        Args:
+            href: string. URL
+            mimetype: string. mimetype potentially including `;profile="..."`
+
+        Returns:
+            dict. Typed link dict.
+        """
+        if ";" in mimetype:
+            media_type, _, params = mimetype.partition(";")
+            type_ = media_type.strip()
+            profile_match = re.search(r'profile="([^"]*)"', params)
+            profile_dict = {"profile": profile_match.group(1)} if profile_match else {}
+        else:
+            type_ = mimetype
+            profile_dict = {}
+
+        return {
+            "href": href,
+            "type": type_,
+            **profile_dict,
+        }
 
     def serialize_license(self, obj, **kwargs):
         """Serialize license.
 
         Note that we provide an entry for each license (rather than just 1).
         """
-        rights = obj["metadata"].get("rights", [])
 
         def extract_link(right):
             """Return link associated with right.
@@ -118,8 +142,21 @@ class LandingPageSchema(Schema):
             elif right.get("props"):
                 return right["props"].get("url")
 
+        def percent_encode(url):
+            """Return the percent-encoded, Link-header-compatible URL."""
+            url_parts = urlsplit(url)
+            result = SplitResult(
+                scheme=url_parts.scheme,
+                netloc=url_parts.netloc,
+                path=quote(url_parts.path),
+                query=urlencode(parse_qsl(url_parts.query)),
+                fragment=url_parts.fragment,
+            )
+            return result.geturl()
+
+        rights = obj["metadata"].get("rights", [])
         result = [extract_link(right) for right in rights]
-        result = [{"href": link} for link in result if link]
+        result = [{"href": percent_encode(link)} for link in result if link]
         return result or missing
 
     def serialize_type(self, obj, **kwargs):
@@ -198,9 +235,14 @@ class ContentResourceSchema(Schema):
     anchor = fields.Method(serialize="serialize_anchor")
     collection = fields.Method(serialize="serialize_collection")
 
+    def __init__(self, record_dict, **kwargs):
+        """Construct ContentResourceSchema."""
+        super().__init__(**kwargs)
+        self.record_dict = record_dict
+
     def serialize_anchor(self, obj, **kwargs):
         """Serialize to download url."""
-        pid_value = self.context["record_dict"]["id"]
+        pid_value = self.record_dict["id"]
         return invenio_url_for(
             "invenio_app_rdm_records.record_file_download",
             pid_value=pid_value,
@@ -211,7 +253,7 @@ class ContentResourceSchema(Schema):
         """Serialize to record landing page url."""
         return [
             {
-                "href": self.context["record_dict"]["links"]["self_html"],
+                "href": self.record_dict["links"]["self_html"],
                 "type": "text/html",
             }
         ]
@@ -254,7 +296,7 @@ class FAIRSignpostingProfileLvl2Schema(Schema):
         """Serialize linkset."""
         result = [LandingPageLvl2Schema().dump(obj)]
 
-        content_resource_schema = ContentResourceSchema(context={"record_dict": obj})
+        content_resource_schema = ContentResourceSchema(record_dict=obj)
         result += [
             content_resource_schema.dump(entry)
             for entry in obj.get("files", {}).get("entries", {}).values()

@@ -1,11 +1,10 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
-import React from "react";
+import { createContext } from "react";
 
 export const DepositFormSubmitActions = {
   SAVE: "SAVE",
@@ -29,6 +28,6 @@ export const DepositFormSubmitActions = {
  * - https://github.com/jaredpalmer/formik/issues/214
  * - https://github.com/jaredpalmer/formik/issues/1792
  */
-export const DepositFormSubmitContext = React.createContext({
+export const DepositFormSubmitContext = createContext({
   setSubmitContext: undefined,
 });

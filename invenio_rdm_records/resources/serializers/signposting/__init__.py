@@ -1,10 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 Northwestern University.
-# Copyright (C) 2024-2025 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 Northwestern University.
+# SPDX-FileCopyrightText: 2024-2025 CERN.
+# SPDX-License-Identifier: MIT
 
 """Signposting serializers."""
 
@@ -35,6 +31,8 @@ class FAIRSignpostingProfileLvl1Serializer(MarshmallowSerializer):
                 link = f'<{value["href"]}> ; rel="{rel}"'
                 if "type" in value:
                     link += f' ; type="{value["type"]}"'
+                if "profile" in value:
+                    link += f' ; profile="{value["profile"]}"'
                 links.append(link)
         return " , ".join(links)
 

@@ -1,12 +1,9 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2024 CERN.
-# Copyright (C) 2022 Universität Hamburg.
-# Copyright (C) 2024 Graz University of Technology.
-# Copyright (C) 2025 Data Futures GmbH.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2024 CERN.
+# SPDX-FileCopyrightText: 2022 Universität Hamburg.
+# SPDX-FileCopyrightText: 2024 Graz University of Technology.
+# SPDX-FileCopyrightText: 2025 Data Futures GmbH.
+# SPDX-License-Identifier: MIT
+
 """IIIF Resource."""
 import json
 import os
@@ -20,6 +17,11 @@ import marshmallow as ma
 import requests
 from flask import Response, current_app, g, request, send_file
 from flask_cors import cross_origin
+from flask_iiif.errors import (
+    MultimediaError,
+    MultimediaImageFormatError,
+    MultimediaImageNotFound,
+)
 from flask_resources import (
     HTTPJSONException,
     JSONSerializer,
@@ -47,7 +49,7 @@ from invenio_records_resources.services.errors import FileKeyNotFoundError
 from PIL.Image import DecompressionBombError
 from werkzeug.utils import cached_property, secure_filename
 
-from ..services.errors import RecordDeletedException
+from ..services.errors import IdentifierShapeException, RecordDeletedException
 from .serializers import (
     IIIFCanvasV2JSONSerializer,
     IIIFInfoV2JSONSerializer,
@@ -109,6 +111,28 @@ class IIIFResourceConfig(ResourceConfig, ConfiguratorMixin):
                     "The record associated with this file has been deleted. See deletion notice."
                 ),
             )
+        ),
+        MultimediaImageNotFound: create_error_handler(
+            lambda e: HTTPJSONException(
+                code=404, description=_("The requested image cannot be found.")
+            )
+        ),
+        IdentifierShapeException: create_error_handler(
+            lambda e: HTTPJSONException(code=400, description=e.description)
+        ),
+        MultimediaImageFormatError: create_error_handler(
+            lambda e: HTTPJSONException(
+                code=400,
+                description=_(
+                    # Once Flask-IIIF has translations, we can simply use `e.message` here
+                    "%(requested_format)s is not supported, please select one of the valid formats: %(supported_formats)s",
+                    requested_format=e.requested_format,
+                    supported_formats=e.supported_formats,
+                ),
+            )
+        ),
+        MultimediaError: create_error_handler(
+            lambda e: HTTPJSONException(code=400, description=e.message)
         ),
     }
 
@@ -245,7 +269,7 @@ class IIIFResource(ErrorHandlersMixin, Resource):
     def image_api(self):
         """IIIF API Implementation.
 
-        .. note::
+        Note:
             * IIF IMAGE API v1.0
                 * For more infos please visit <http://iiif.io/api/image/>.
             * IIIF Image API v2.0

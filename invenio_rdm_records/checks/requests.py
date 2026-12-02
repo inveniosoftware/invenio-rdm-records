@@ -1,9 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2025 CERN.
-#
-# Invenio is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2025 CERN.
+# SPDX-License-Identifier: MIT
+
 """Checks integration with community record requests."""
 
 from flask import current_app
@@ -40,7 +37,7 @@ class SubmissionCreateAction(BaseCommunitySubmissionCreateAction):
             if community.parent:
                 community_ids.add(str(community.parent.id))
 
-            configs = ChecksAPI.get_configs(community_ids)
+            configs = ChecksAPI.get_configs(community_ids, target_type="record")
             for config in configs:
                 ChecksAPI.run_check(config, draft, uow)
 
@@ -118,7 +115,7 @@ class InclusionSubmitAction(community_inclusion.SubmitAction):
                 if community_parent_id:
                     community_ids.add(community_parent_id)
 
-            configs = ChecksAPI.get_configs(community_ids)
+            configs = ChecksAPI.get_configs(community_ids, target_type="record")
             for config in configs:
                 ChecksAPI.run_check(config, record, uow, is_draft=record.has_draft)
 

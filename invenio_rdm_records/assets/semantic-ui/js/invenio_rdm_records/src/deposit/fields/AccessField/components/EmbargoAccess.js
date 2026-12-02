@@ -1,21 +1,19 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2025 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2025 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 import _isEmpty from "lodash/isEmpty";
 import { DateTime } from "luxon";
 import PropTypes from "prop-types";
-import React from "react";
 import { TextAreaField } from "react-invenio-forms";
 import { Divider, Icon, List } from "semantic-ui-react";
 import { EmbargoCheckboxField } from "./EmbargoCheckboxField";
 import { EmbargoDateField } from "./EmbargoDateField";
 import { i18next } from "@translations/invenio_rdm_records/i18next";
 
-export const EmbargoAccess = ({ access, accessCommunity, metadataOnly }) => {
+export const EmbargoAccess = ({ access, accessCommunity, metadataOnly = false }) => {
   const recordPublic = access.record === "public";
   const filesPublic = access.files === "public";
   const communityPublic = accessCommunity === "public";
@@ -96,8 +94,4 @@ EmbargoAccess.propTypes = {
   access: PropTypes.object.isRequired,
   metadataOnly: PropTypes.bool,
   accessCommunity: PropTypes.string.isRequired,
-};
-
-EmbargoAccess.defaultProps = {
-  metadataOnly: false,
 };

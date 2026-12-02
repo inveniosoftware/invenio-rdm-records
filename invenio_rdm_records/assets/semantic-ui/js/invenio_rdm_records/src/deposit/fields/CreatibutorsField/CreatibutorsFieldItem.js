@@ -1,40 +1,78 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2025 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-// Copyright (C) 2021 New York University.
-// Copyright (C) 2024 KTH Royal Institute of Technology.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2026 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-FileCopyrightText: 2021 New York University.
+ * SPDX-FileCopyrightText: 2024 KTH Royal Institute of Technology.
+ * SPDX-License-Identifier: MIT
+ */
 
 import { i18next } from "@translations/invenio_rdm_records/i18next";
 import _get from "lodash/get";
-import React from "react";
+import { memo, useRef, useState, useEffect, useContext, createContext } from "react";
 import { useDrag, useDrop } from "react-dnd";
-import { Button, Label, List, Ref } from "semantic-ui-react";
+import { Button, Label, List } from "semantic-ui-react";
 import { FeedbackLabel } from "react-invenio-forms";
 import { CreatibutorsModal } from "./CreatibutorsModal";
 import PropTypes from "prop-types";
 
-export const CreatibutorsFieldItem = ({
+// Item-level config context provided to all rows by parent components.
+export const CreatibutorsItemContext = createContext(null);
+
+// until: 0 keeps Date.now() >= until true until an add sets a future expiry.
+const NO_HIGHLIGHT = { from: 0, until: 0, shown: new Set() };
+
+const renderRole = (role, roleOptions) => {
+  if (!role) return null;
+  const friendlyRole = roleOptions.find(({ value }) => value === role)?.text ?? role;
+  return <Label size="tiny">{friendlyRole}</Label>;
+};
+
+export const CreatibutorsFieldItem = memo(function CreatibutorsFieldItem({
   compKey,
-  creatibutorError,
+  creatibutorError = undefined,
   index,
   replaceCreatibutor,
   removeCreatibutor,
   moveCreatibutor,
-  addLabel,
-  editLabel,
   initialCreatibutor,
-  displayName,
-  roleOptions,
-  schema,
-  autocompleteNames,
-  serializeSuggestions,
-  serializeCreatibutor,
-  deserializeCreatibutor,
-}) => {
-  const dropRef = React.useRef(null);
+  displayName = undefined,
+}) {
+  const {
+    roleOptions,
+    schema,
+    autocompleteNames,
+    addLabel,
+    editLabel,
+    serializeSuggestions,
+    serializeCreatibutor,
+    deserializeCreatibutor,
+    highlight = NO_HIGHLIGHT,
+  } = useContext(CreatibutorsItemContext) ?? {};
+
+  const [isHighlighted, setIsHighlighted] = useState(() => {
+    if (
+      index < highlight.from ||
+      Date.now() >= highlight.until ||
+      highlight.shown.has(index)
+    )
+      return false;
+    highlight.shown.add(index);
+    return true;
+  });
+
+  useEffect(() => {
+    if (!isHighlighted) return;
+    const t = setTimeout(
+      () => setIsHighlighted(false),
+      Math.max(0, highlight.until - Date.now())
+    );
+    return () => clearTimeout(t);
+  }, [isHighlighted, highlight]);
+
+  const dropRef = useRef(null);
+  const modalRef = useRef(null);
+  const [mountModal, setMountModal] = useState(false);
+
   // eslint-disable-next-line no-unused-vars
   const [_, drag, preview] = useDrag({
     item: { index, type: "creatibutor" },
@@ -63,28 +101,48 @@ export const CreatibutorsFieldItem = ({
     }),
   });
 
-  const renderRole = (role, roleOptions) => {
-    if (role) {
-      const friendlyRole =
-        roleOptions.find(({ value }) => value === role)?.text ?? role;
+  // After the modal mounts for the first time, open it immediately.
+  useEffect(() => {
+    if (mountModal && modalRef.current) {
+      modalRef.current.openModal();
+    }
+  }, [mountModal]);
 
-      return <Label size="tiny">{friendlyRole}</Label>;
+  const handleEditClick = () => {
+    if (mountModal && modalRef.current) {
+      // Already mounted from a previous edit - open directly.
+      modalRef.current.openModal();
+    } else {
+      // First edit: mount the modal; the effect above will open it.
+      setTimeout(() => setMountModal(true), 0);
     }
   };
 
   // Initialize the ref explicitely
   drop(dropRef);
   return (
-    <Ref innerRef={dropRef} key={compKey}>
-      <List.Item
-        key={compKey}
-        className={hidden ? "deposit-drag-listitem hidden" : "deposit-drag-listitem"}
-      >
-        <List.Content floated="right">
-          <Button size="mini" type="button" onClick={() => removeCreatibutor(index)}>
-            {i18next.t("Remove")}
-          </Button>
+    <List.Item
+      ref={dropRef}
+      key={compKey}
+      className={[
+        "deposit-drag-listitem",
+        hidden && "drag-ghost",
+        isHighlighted && "highlighted",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <List.Content floated="right">
+        <Button size="mini" type="button" onClick={() => removeCreatibutor(index)}>
+          {i18next.t("Remove")}
+        </Button>
+        {/* Edit button mounts the modal lazily on first click. */}
+        <Button size="mini" primary type="button" onClick={handleEditClick}>
+          {i18next.t("Edit")}
+        </Button>
+        {mountModal && (
           <CreatibutorsModal
+            ref={modalRef}
             addLabel={addLabel}
             editLabel={editLabel}
             onCreatibutorChange={(selectedCreatibutor) => {
@@ -95,68 +153,58 @@ export const CreatibutorsFieldItem = ({
             schema={schema}
             autocompleteNames={autocompleteNames}
             action="edit"
-            trigger={
-              <Button size="mini" primary type="button">
-                {i18next.t("Edit")}
-              </Button>
-            }
+            trigger={null}
             serializeSuggestions={serializeSuggestions}
             serializeCreatibutor={serializeCreatibutor}
             deserializeCreatibutor={deserializeCreatibutor}
           />
-        </List.Content>
-        <Ref innerRef={drag}>
-          <List.Icon name="bars" className="drag-anchor" />
-        </Ref>
-        <Ref innerRef={preview}>
-          <List.Content>
-            <List.Description>
-              <span className="creatibutor">
-                {_get(initialCreatibutor, "person_or_org.identifiers", []).some(
-                  (identifier) => identifier.scheme === "orcid"
-                ) && (
-                  <img
-                    alt={i18next.t("ORCID logo")}
-                    className="inline-id-icon mr-5"
-                    src="/static/images/orcid.svg"
-                    width="16"
-                    height="16"
-                  />
-                )}
-                {_get(initialCreatibutor, "person_or_org.identifiers", []).some(
-                  (identifier) => identifier.scheme === "ror"
-                ) && (
-                  <img
-                    alt={i18next.t("ROR logo")}
-                    className="inline-id-icon mr-5"
-                    src="/static/images/ror-icon.svg"
-                    width="16"
-                    height="16"
-                  />
-                )}
-                {_get(initialCreatibutor, "person_or_org.identifiers", []).some(
-                  (identifier) => identifier.scheme === "gnd"
-                ) && (
-                  <img
-                    alt={i18next.t("GND logo")}
-                    className="inline-id-icon mr-5"
-                    src="/static/images/gnd-icon.svg"
-                    width="16"
-                    height="16"
-                  />
-                )}
-                {displayName} {renderRole(initialCreatibutor?.role, roleOptions)}
-              </span>
-            </List.Description>
-            {creatibutorError && (
-              <FeedbackLabel fieldPath={`${compKey}`} hasSubfields />
+        )}
+      </List.Content>
+      <List.Icon ref={drag} name="bars" className="drag-anchor" />
+      <List.Content ref={preview}>
+        <List.Description>
+          <span className="creatibutor">
+            {_get(initialCreatibutor, "person_or_org.identifiers", []).some(
+              (identifier) => identifier.scheme === "orcid"
+            ) && (
+              <img
+                alt={i18next.t("ORCID logo")}
+                className="inline-id-icon mr-5"
+                src="/static/images/orcid.svg"
+                width="16"
+                height="16"
+              />
             )}
-          </List.Content>
-        </Ref>
-      </List.Item>
-    </Ref>
+            {_get(initialCreatibutor, "person_or_org.identifiers", []).some(
+              (identifier) => identifier.scheme === "ror"
+            ) && (
+              <img
+                alt={i18next.t("ROR logo")}
+                className="inline-id-icon mr-5"
+                src="/static/images/ror-icon.svg"
+                width="16"
+                height="16"
+              />
+            )}
+            {_get(initialCreatibutor, "person_or_org.identifiers", []).some(
+              (identifier) => identifier.scheme === "gnd"
+            ) && (
+              <img
+                alt={i18next.t("GND logo")}
+                className="inline-id-icon mr-5"
+                src="/static/images/gnd-icon.svg"
+                width="16"
+                height="16"
+              />
+            )}
+            {displayName} {renderRole(initialCreatibutor?.role, roleOptions)}
+          </span>
+        </List.Description>
+        {creatibutorError && <FeedbackLabel fieldPath={`${compKey}`} hasSubfields />}
+      </List.Content>
+    </List.Item>
   );
-};
+});
 
 CreatibutorsFieldItem.propTypes = {
   compKey: PropTypes.string.isRequired,
@@ -165,25 +213,6 @@ CreatibutorsFieldItem.propTypes = {
   replaceCreatibutor: PropTypes.func.isRequired,
   removeCreatibutor: PropTypes.func.isRequired,
   moveCreatibutor: PropTypes.func.isRequired,
-  addLabel: PropTypes.node,
-  editLabel: PropTypes.node,
   initialCreatibutor: PropTypes.object.isRequired,
   displayName: PropTypes.string,
-  roleOptions: PropTypes.array.isRequired,
-  schema: PropTypes.string.isRequired,
-  autocompleteNames: PropTypes.oneOfType([PropTypes.bool, PropTypes.string]),
-  serializeSuggestions: PropTypes.func,
-  serializeCreatibutor: PropTypes.func,
-  deserializeCreatibutor: PropTypes.func,
-};
-
-CreatibutorsFieldItem.defaultProps = {
-  creatibutorError: undefined,
-  addLabel: undefined,
-  editLabel: undefined,
-  displayName: undefined,
-  autocompleteNames: undefined,
-  serializeSuggestions: undefined,
-  serializeCreatibutor: undefined,
-  deserializeCreatibutor: undefined,
 };

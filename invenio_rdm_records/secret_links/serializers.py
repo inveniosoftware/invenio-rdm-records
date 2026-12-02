@@ -1,15 +1,11 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021 TU Wien.
-# Copyright (C) 2024 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2024-2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Secret links for sharing access to records."""
 
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import current_app
 from itsdangerous import BadData, Serializer, SignatureExpired
@@ -57,12 +53,13 @@ class TokenSerializerMixin(Serializer):
     def validate_token(self, token, expected_data=None, force=False):
         """Load and validate secret link token.
 
-        :param token: Token value.
-        :param expected_data: A dictionary of key/values that must be present
-                              in the data part of the token (i.e. included
-                              via ``extra_data`` in ``create_token``).
-        :param force: Load token data even if signature expired.
-                      Default: False.
+        Args:
+            token: Token value.
+            expected_data: A dictionary of key/values that must be present
+                in the data part of the token (i.e. included
+                via `extra_data` in `create_token`).
+            force: Load token data even if signature expired.
+                Default: False.
         """
         try:
             # Load token and remove random data.
@@ -82,9 +79,10 @@ class TokenSerializerMixin(Serializer):
     def load_token(self, token, force=False):
         """Load data in a token.
 
-        :param token: Token to load.
-        :param force: Load token data even if signature expired.
-                      Default: False.
+        Args:
+            token: Token to load.
+            force: Load token data even if signature expired.
+                Default: False.
         """
         try:
             data = self.loads(token)
@@ -105,12 +103,12 @@ class TimedSecretLinkSerializer(TimedJSONWebSignatureSerializer, TokenSerializer
     def __init__(self, expires_at=None, **kwargs):
         """Initialize underlying TimedJSONWebSignatureSerializer.
 
-        If ``expires_at`` is set to ``None``, a default value will
-        be used by the ``TimedJSONWebSignatureSerializer`` superclass.
+        If `expires_at` is set to `None`, a default value will
+        be used by the `TimedJSONWebSignatureSerializer` superclass.
         """
         assert isinstance(expires_at, datetime) or expires_at is None
 
-        dt = (expires_at - datetime.utcnow()) if expires_at else None
+        dt = (expires_at - datetime.now(timezone.utc)) if expires_at else None
 
         super().__init__(
             current_app.config["SECRET_KEY"],

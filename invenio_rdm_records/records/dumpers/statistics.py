@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 TU Wien.
+# SPDX-License-Identifier: MIT
 
 """Search dumpers for access-control information."""
 
@@ -26,7 +22,8 @@ class StatisticsDumperExt(SearchDumperExt):
     def __init__(self, target_field):
         """Constructor.
 
-        :param target_field: dot separated path where to dump the tokens.
+        Args:
+            target_field: dot separated path where to dump the tokens.
         """
         super().__init__()
         self.keys = parse_lookup_key(target_field)

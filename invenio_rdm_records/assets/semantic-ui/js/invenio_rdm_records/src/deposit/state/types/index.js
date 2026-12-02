@@ -1,9 +1,8 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2025 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2025 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 export const DRAFT_FETCHED = "DRAFT_FETCHED";
 export const DRAFT_HAS_VALIDATION_ERRORS = "DRAFT_HAS_VALIDATION_ERRORS";
@@ -23,6 +22,8 @@ export const DRAFT_PUBLISH_FAILED_WITH_VALIDATION_ERRORS =
 // Draft preview
 export const DRAFT_PREVIEW_STARTED = "DRAFT_PREVIEW_STARTED";
 export const DRAFT_PREVIEW_FAILED = "DRAFT_PREVIEW_FAILED";
+export const DRAFT_PREVIEW_FAILED_WITH_VALIDATION_ERRORS =
+  "DRAFT_PREVIEW_FAILED_WITH_VALIDATION_ERRORS";
 
 // Draft delete
 export const DRAFT_DELETE_STARTED = "DRAFT_DELETE_STARTED";
@@ -48,6 +49,7 @@ export const SET_DOI_NEEDED = "SET_DOI_NEEDED";
 
 // Files
 export const FILE_UPLOAD_ADDED = "FILE_UPLOAD_ADDED";
+export const FILE_UPLOAD_INITIALIZED = "FILE_UPLOAD_INITIALIZED";
 export const FILE_UPLOAD_IN_PROGRESS = "FILE_UPLOAD_IN_PROGRESS";
 export const FILE_UPLOAD_FINISHED = "FILE_UPLOAD_FINISHED";
 export const FILE_UPLOAD_FAILED = "FILE_UPLOAD_FAILED";

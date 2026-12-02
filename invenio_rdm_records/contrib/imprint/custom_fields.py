@@ -1,9 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 CERN.
+# SPDX-License-Identifier: MIT
+
 """Imprint specific custom fields.
 
 Implements the following fields:
@@ -104,7 +101,7 @@ IMPRINT_CUSTOM_FIELDS_UI = {
                     "placeholder": _("e.g. 3"),
                     "description": _("The edition of the book"),
                 },
-                "icon": "book",
+                "labelIcon": "book",
             },
         }
     ],

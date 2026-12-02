@@ -5,7 +5,9 @@
     en: Alternative title
     sv: Alternativ titel
     de: Alternativer Titel
+    es: Título alternativo
     cs: Alternativní název
+    ar: عنوان بديل
 - id: subtitle
   props:
     datacite: Subtitle
@@ -13,7 +15,9 @@
     en: Subtitle
     sv: Undertitel
     de: Untertitel
+    es: Subtítulo
     cs: Podtitul
+    ar: عنوان فرعي
 - id: translated-title
   props:
     datacite: TranslatedTitle
@@ -21,7 +25,9 @@
     en: Translated title
     sv: Översatt titel
     de: Übersetzter Titel
+    es: Título traducido
     cs: Přeložený název
+    ar: عنوان مترجم
 - id: other
   props:
     datacite: Other
@@ -29,4 +35,6 @@
     en: Other
     sv: Övrig titel
     de: Sonstiger Titel
+    es: Otro
     cs: Jiný název
+    ar: آخر

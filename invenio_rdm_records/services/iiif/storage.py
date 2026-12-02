@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2024 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2024 CERN.
+# SPDX-License-Identifier: MIT
 
 """IIIF Tiles generation storage."""
 
@@ -145,7 +141,9 @@ class LocalTilesStorage(TilesStorage):
                 "Failed to delete tiles for record.",
                 extra={
                     "record_id": record["id"],
-                    "filename": filename,
+                    # Not using the key `filename` as it is a field of `LogRecord`
+                    # and using it would raise a KeyError exception.
+                    "filename_": filename,
                 },
             )
             return False

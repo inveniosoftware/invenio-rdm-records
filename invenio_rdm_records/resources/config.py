@@ -1,12 +1,8 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020-2021 Northwestern University.
-# Copyright (C) 2022 Universität Hamburg.
-# Copyright (C) 2023 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2026 CERN.
+# SPDX-FileCopyrightText: 2020-2021 Northwestern University.
+# SPDX-FileCopyrightText: 2022 Universität Hamburg.
+# SPDX-FileCopyrightText: 2023 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Resources configuration."""
 
@@ -23,6 +19,7 @@ from flask_resources import (
     create_error_handler,
     resource_requestctx,
 )
+from invenio_collections.resources.config import CollectionsResourceConfig
 from invenio_communities.communities.resources import CommunityResourceConfig
 from invenio_communities.communities.resources.config import community_error_handlers
 from invenio_drafts_resources.resources import RecordResourceConfig
@@ -37,6 +34,7 @@ from invenio_requests.resources.requests.config import RequestSearchRequestArgsS
 from ..services.errors import (
     AccessRequestExistsError,
     CommunityRequiredError,
+    DeletionStatusException,
     GrantExistsError,
     InvalidAccessRestrictions,
     RecordDeletedException,
@@ -54,8 +52,8 @@ from .serializers import (
     BibtexSerializer,
     CSLJSONSerializer,
     CSVRecordSerializer,
-    DataCite43JSONSerializer,
-    DataCite43XMLSerializer,
+    DataCite45JSONSerializer,
+    DataCite45XMLSerializer,
     DataPackageSerializer,
     DCATSerializer,
     DublinCoreXMLSerializer,
@@ -120,13 +118,13 @@ record_serializers = {
         CSLJSONSerializer(), headers=etag_headers
     ),
     "application/vnd.datacite.datacite+json": ResponseHandler(
-        DataCite43JSONSerializer(), headers=etag_headers
+        DataCite45JSONSerializer(), headers=etag_headers
     ),
     "application/vnd.geo+json": ResponseHandler(
         GeoJSONSerializer(), headers=etag_headers
     ),
     "application/vnd.datacite.datacite+xml": ResponseHandler(
-        DataCite43XMLSerializer(), headers=etag_headers
+        DataCite45XMLSerializer(), headers=etag_headers
     ),
     f'application/ld+json;profile="{DATAPACKAGE_PROFILE}"': ResponseHandler(
         DataPackageSerializer(), headers=etag_headers
@@ -207,6 +205,16 @@ error_handlers = {
             )
         )
     ),
+    DeletionStatusException: create_error_handler(
+        lambda e: (
+            HTTPJSONException(code=404, description=_("Record not found"))
+            if e.record.tombstone and not e.record.tombstone.is_visible
+            else HTTPJSONException(
+                code=400,
+                description=_("Record in unexpected deletion status."),
+            )
+        )
+    ),
     RecordSubmissionClosedCommunityError: create_error_handler(
         lambda e: HTTPJSONException(
             code=403,
@@ -247,6 +255,9 @@ class RDMRecordResourceConfig(RecordResourceConfig, ConfiguratorMixin):
     routes["set-user-quota"] = "/users/<pid_value>/quota"
     routes["item-revision-list"] = "/<pid_value>/revisions"
     routes["item-revision"] = "/<pid_value>/revisions/<revision_id>"
+    routes["request-deletion"] = "/<pid_value>/request-deletion"
+    routes["file-modification"] = "/<pid_value>/file-modification"
+    routes["quota-increase"] = "/<pid_value>/quota-increase"
 
     request_view_args = {
         "pid_value": ma.fields.Str(),
@@ -574,6 +585,10 @@ class RDMCommunityRecordsResourceConfig(RecordResourceConfig, ConfiguratorMixin)
         default=record_serializers,
     )
 
+    request_search_args = FromConfig(
+        "RDM_SEARCH_ARGS_SCHEMA", default=RDMSearchRequestArgsSchema
+    )
+
 
 class RDMRecordCommunitiesResourceConfig(CommunityResourceConfig, ConfiguratorMixin):
     """Record communities resource config."""
@@ -615,4 +630,15 @@ class RDMRecordRequestsResourceConfig(ResourceConfig, ConfiguratorMixin):
             "application/json"
         ],
         **ResourceConfig.response_handlers,
+    }
+
+
+class RDMCollectionsResourceConfig(CollectionsResourceConfig):
+    """RDM-specific collections resource config with UI serializer."""
+
+    response_handlers = {
+        "application/json": ResponseHandler(JSONSerializer(), headers=etag_headers),
+        "application/vnd.inveniordm.v1+json": ResponseHandler(
+            UIJSONSerializer(), headers=etag_headers
+        ),
     }

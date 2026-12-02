@@ -1,12 +1,8 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2019-2025 CERN.
-# Copyright (C) 2019-2022 Northwestern University.
-# Copyright (C) 2021 TU Wien.
-# Copyright (C) 2022-2023 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2019-2026 CERN.
+# SPDX-FileCopyrightText: 2019-2022 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2022-2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Pytest configuration.
 
@@ -36,13 +32,12 @@ except AttributeError:
 
 from collections import namedtuple
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from unittest import mock
 
-import arrow
+import idutils
 import pytest
-from dateutil import tz
 from flask_principal import Identity, Need, RoleNeed, UserNeed
 from flask_security import login_user
 from flask_security.utils import hash_password
@@ -96,7 +91,10 @@ from invenio_rdm_records.notifications.builders import (
     GrantUserAccessNotificationBuilder,
     GuestAccessRequestAcceptNotificationBuilder,
     GuestAccessRequestSubmitNotificationBuilder,
+    GuestAccessRequestSubmittedNotificationBuilder,
     GuestAccessRequestTokenCreateNotificationBuilder,
+    RecordDeletionAcceptNotificationBuilder,
+    RecordDeletionDeclineNotificationBuilder,
     UserAccessRequestAcceptNotificationBuilder,
     UserAccessRequestSubmitNotificationBuilder,
 )
@@ -106,12 +104,19 @@ from invenio_rdm_records.requests.entity_resolvers import (
     EmailResolver,
     RDMRecordServiceResultResolver,
 )
-from invenio_rdm_records.resources.serializers import DataCite43JSONSerializer
+from invenio_rdm_records.resources.serializers import (
+    DataCite45JSONSerializer,
+)
 from invenio_rdm_records.services.communities.components import (
     CommunityServiceComponents,
 )
 from invenio_rdm_records.services.pids import providers
+from invenio_rdm_records.services.request_policies import (
+    GracePeriodPolicy,
+    RequestDeletionPolicy,
+)
 
+from .fake_crossref_client import FakeCrossrefClient
 from .fake_datacite_client import FakeDataCiteClient
 
 
@@ -148,6 +153,12 @@ def celery_config():
 def _(x):
     """Identity function for string extraction."""
     return x
+
+
+@pytest.fixture(scope="module")
+def mock_crossref_client():
+    """Mock Crossref client."""
+    return FakeCrossrefClient
 
 
 @pytest.fixture(scope="module")
@@ -226,7 +237,7 @@ def app_config(app_config, mock_datacite_client):
         },
         "datacite": {
             "serializer": "invenio_rdm_records.oai:datacite_etree",
-            "schema": "http://schema.datacite.org/meta/kernel-4.3/metadata.xsd",
+            "schema": "http://schema.datacite.org/meta/kernel-4.5/metadata.xsd",
             "namespace": "http://datacite.org/schema/kernel-4",
         },
         "oai_datacite": {
@@ -236,7 +247,7 @@ def app_config(app_config, mock_datacite_client):
         },
         "datacite4": {
             "serializer": "invenio_rdm_records.oai:datacite_etree",
-            "schema": "http://schema.datacite.org/meta/kernel-4.3/metadata.xsd",
+            "schema": "http://schema.datacite.org/meta/kernel-4.5/metadata.xsd",
             "namespace": "http://datacite.org/schema/kernel-4",
         },
         "oai_datacite4": {
@@ -261,6 +272,11 @@ def app_config(app_config, mock_datacite_client):
     app_config["DATACITE_PREFIX"] = "10.1234"
     app_config["DATACITE_DATACENTER_SYMBOL"] = "TEST"
     # ...but fake it
+    app_config["REQUESTS_REVIEWERS_ENABLED"] = True
+    # GitHub
+    app_config["GITHUB_RELEASE_CLASS"] = (
+        "invenio_rdm_records.services.github.release:RDMGithubRelease"
+    )
 
     app_config["RDM_PERSISTENT_IDENTIFIER_PROVIDERS"] = [
         # DataCite DOI provider with fake client
@@ -287,10 +303,30 @@ def app_config(app_config, mock_datacite_client):
         providers.DataCitePIDProvider(
             "datacite",
             client=mock_datacite_client("datacite", config_prefix="DATACITE"),
-            serializer=DataCite43JSONSerializer(schema_context={"is_parent": True}),
+            serializer=DataCite45JSONSerializer(is_parent=True),
             label=_("Concept DOI"),
         ),
     ]
+
+    # Override RDM_PERSISTENT_IDENTIFIERS to match the providers registered
+    # above (no Crossref provider in the default test config).
+    app_config["RDM_PERSISTENT_IDENTIFIERS"] = {
+        "doi": {
+            "providers": ["datacite", "external"],
+            "required": True,
+            "label": _("DOI"),
+            "validator": idutils.is_doi,
+            "normalizer": idutils.normalize_doi,
+            "is_enabled": providers.DataCitePIDProvider.is_enabled,
+            "ui": {"default_selected": "yes"},
+        },
+        "oai": {
+            "providers": ["oai"],
+            "required": True,
+            "label": _("OAI"),
+            "is_enabled": providers.OAIPIDProvider.is_enabled,
+        },
+    }
 
     # Custom fields
     app_config["RDM_CUSTOM_FIELDS"] = [
@@ -349,9 +385,12 @@ def app_config(app_config, mock_datacite_client):
         GuestAccessRequestTokenCreateNotificationBuilder.type: GuestAccessRequestTokenCreateNotificationBuilder,
         GuestAccessRequestAcceptNotificationBuilder.type: GuestAccessRequestAcceptNotificationBuilder,
         GuestAccessRequestSubmitNotificationBuilder.type: GuestAccessRequestSubmitNotificationBuilder,
+        GuestAccessRequestSubmittedNotificationBuilder.type: GuestAccessRequestSubmittedNotificationBuilder,
         UserAccessRequestAcceptNotificationBuilder.type: UserAccessRequestAcceptNotificationBuilder,
         UserAccessRequestSubmitNotificationBuilder.type: UserAccessRequestSubmitNotificationBuilder,
         GrantUserAccessNotificationBuilder.type: GrantUserAccessNotificationBuilder,
+        RecordDeletionAcceptNotificationBuilder.type: DummyNotificationBuilder,
+        RecordDeletionDeclineNotificationBuilder.type: DummyNotificationBuilder,
     }
 
     # Specifying default resolvers. Will only be used in specific test cases.
@@ -392,6 +431,13 @@ def app_config(app_config, mock_datacite_client):
     app_config["USERS_RESOURCES_GROUPS_ENABLED"] = True
     app_config["THEME_FRONTPAGE"] = False
 
+    app_config["RDM_IMMEDIATE_RECORD_DELETION_ENABLED"] = True
+    app_config["RDM_IMMEDIATE_RECORD_DELETION_POLICIES"] = [
+        GracePeriodPolicy(grace_period=timedelta(days=30))
+    ]
+    app_config["RDM_REQUEST_RECORD_DELETION_ENABLED"] = True
+    app_config["RDM_REQUEST_RECORD_DELETION_POLICIES"] = [RequestDeletionPolicy()]
+
     return app_config
 
 
@@ -399,6 +445,11 @@ def app_config(app_config, mock_datacite_client):
 def extra_entry_points():
     """Extra entrypoints."""
     return {
+        "invenio_administration.views": [
+            "invenio_app_rdm_records_list = tests.mock_module.administration:RecordAdminListView",
+            "invenio_app_rdm_drafts_list = tests.mock_module.administration:DraftAdminListView",
+            "invenio_requests_user_moderation_list = tests.mock_module.administration:UserModerationListView",
+        ],
         "invenio_base.blueprints": [
             "invenio_app_rdm_records = tests.mock_module:create_invenio_app_rdm_records_blueprint",  # noqa
             "invenio_app_rdm_requests = tests.mock_module:create_invenio_app_rdm_requests_blueprint",  # noqa
@@ -433,6 +484,26 @@ def _search_delete_indexes(current_search):
         Community.index._name,
     ]
     list(current_search.delete(index_list=to_delete))
+
+
+@pytest.fixture(scope="module")
+def search(appctx):
+    """Setup and teardown all registered search indices.
+
+    Overrides pytest_invenio's search fixture to recover gracefully
+    from stale indices left by previous test modules or external test runs.
+    """
+    from invenio_search import current_search, current_search_client
+
+    try:
+        list(current_search.create())
+    except Exception:
+        # Delete all indices and aliases, then recreate
+        current_search_client.indices.delete(index="*", ignore=[400, 404])
+        list(current_search.create())
+    current_search_client.indices.refresh()
+    yield current_search_client
+    _search_delete_indexes(current_search)
 
 
 # overwrite pytest_invenio.fixture to only delete record indices
@@ -567,8 +638,11 @@ def full_record(users):
                         "place": "test location place",
                         "description": "test location description",
                         "identifiers": [
-                            {"identifier": "12345abcde", "scheme": "wikidata"},
-                            {"identifier": "12345abcde", "scheme": "geonames"},
+                            {"identifier": "Q39", "scheme": "wikidata"},
+                            {
+                                "identifier": "https://www.geonames.org/2660646",
+                                "scheme": "geonames",
+                            },
                         ],
                     }
                 ]
@@ -837,8 +911,11 @@ def enhanced_full_record(users):
                         "place": "test location place",
                         "description": "test location description",
                         "identifiers": [
-                            {"identifier": "12345abcde", "scheme": "wikidata"},
-                            {"identifier": "12345abcde", "scheme": "geonames"},
+                            {"identifier": "Q39", "scheme": "wikidata"},
+                            {
+                                "identifier": "https://www.geonames.org/2660646",
+                                "scheme": "geonames",
+                            },
                         ],
                     }
                 ]
@@ -1095,10 +1172,13 @@ def moderator_user(UserFixture, app, database, moderator_role):
 def mod_identity(app, moderator_user):
     """Admin user for requests."""
     idt = Identity(moderator_user.id)
-    REQUESTS_MODERATION_ROLE = app.config["REQUESTS_MODERATION_ROLE"]
-
-    # Add Role user_moderator
-    idt.provides.add(RoleNeed(REQUESTS_MODERATION_ROLE))
+    # Role needs are now keyed by role id.
+    mod_role = next(
+        role
+        for role in moderator_user.user.roles
+        if role.name == app.config["REQUESTS_MODERATION_ROLE"]
+    )
+    idt.provides.add(RoleNeed(mod_role.id))
     # Search requires user to be authenticated
     idt.provides.add(Need(method="system_role", value="authenticated_user"))
     return idt
@@ -1227,7 +1307,7 @@ def resource_type_v(app, resource_type_type):
                 "csl": "dataset",
                 "datacite_general": "Dataset",
                 "datacite_type": "",
-                "openaire_resourceType": "21",
+                "openaire_resourceType": "0021",
                 "openaire_type": "dataset",
                 "eurepo": "info:eu-repo/semantics/other",
                 "schema.org": "https://schema.org/Dataset",
@@ -1250,7 +1330,7 @@ def resource_type_v(app, resource_type_type):
                 "csl": "figure",
                 "datacite_general": "Image",
                 "datacite_type": "",
-                "openaire_resourceType": "25",
+                "openaire_resourceType": "0025",
                 "openaire_type": "dataset",
                 "eurepo": "info:eu-repo/semantics/other",
                 "schema.org": "https://schema.org/ImageObject",
@@ -1298,7 +1378,7 @@ def resource_type_v(app, resource_type_type):
                 "csl": "graphic",
                 "datacite_general": "Image",
                 "datacite_type": "Photo",
-                "openaire_resourceType": "25",
+                "openaire_resourceType": "0025",
                 "openaire_type": "dataset",
                 "eurepo": "info:eu-repo/semantics/other",
                 "schema.org": "https://schema.org/Photograph",
@@ -1309,6 +1389,78 @@ def resource_type_v(app, resource_type_type):
             },
             "icon": "chart bar outline",
             "title": {"en": "Photo"},
+            "tags": ["depositable", "linkable"],
+            "type": "resourcetypes",
+        },
+    )
+
+    vocabulary_service.create(
+        system_identity,
+        {
+            "id": "publication",
+            "props": {
+                "csl": "report",
+                "datacite_general": "Text",
+                "datacite_type": "",
+                "openaire_resourceType": "0017",
+                "openaire_type": "publication",
+                "eurepo": "info:eu-repo/semantics/other",
+                "schema.org": "https://schema.org/CreativeWork",
+                "subtype": "",
+                "type": "publication",
+                "marc21_type": "publication",
+                "marc21_subtype": "",
+            },
+            "icon": "file alternate",
+            "title": {"en": "Publication"},
+            "tags": ["depositable", "linkable"],
+            "type": "resourcetypes",
+        },
+    )
+
+    vocabulary_service.create(
+        system_identity,
+        {
+            "id": "publication-journal",
+            "props": {
+                "csl": "journal",
+                "datacite_general": "Journal",
+                "datacite_type": "",
+                "openaire_resourceType": "0043",
+                "openaire_type": "publication",
+                "eurepo": "info:eu-repo/semantics/article",
+                "schema.org": "https://schema.org/ScholarlyArticle",
+                "subtype": "publication-journal",
+                "type": "publication",
+                "marc21_type": "publication",
+                "marc21_subtype": "journal",
+            },
+            "icon": "file alternate",
+            "title": {"en": "Journal"},
+            "tags": ["depositable", "linkable"],
+            "type": "resourcetypes",
+        },
+    )
+
+    vocabulary_service.create(
+        system_identity,
+        {
+            "id": "publication-preprint",
+            "props": {
+                "csl": "article",
+                "datacite_general": "Preprint",
+                "datacite_type": "",
+                "openaire_resourceType": "0016",
+                "openaire_type": "publication",
+                "eurepo": "info:eu-repo/semantics/preprint",
+                "schema.org": "https://schema.org/ScholarlyArticle",
+                "subtype": "publication-preprint",
+                "type": "publication",
+                "marc21_type": "publication",
+                "marc21_subtype": "preprint",
+            },
+            "icon": "file alternate",
+            "title": {"en": "Preprint"},
             "tags": ["depositable", "linkable"],
             "type": "resourcetypes",
         },
@@ -1623,6 +1775,41 @@ def awards_v(app, funders_v):
     return award
 
 
+@pytest.fixture(scope="module")
+def removal_reason_type(app):
+    """Removal reason vocabulary type."""
+    return vocabulary_service.create_type(system_identity, "removalreasons", "rem")
+
+
+@pytest.fixture(scope="module")
+def removal_reason_v(app, removal_reason_type):
+    """Removal reason vocabulary record."""
+    vocab_spam = vocabulary_service.create(
+        system_identity,
+        {
+            "id": "spam",
+            "title": {"en": "Spam"},
+            "type": "removalreasons",
+        },
+    )
+    vocab_test_record = vocabulary_service.create(
+        system_identity,
+        {
+            "id": "test-record",
+            "title": {"en": "Test upload of a record"},
+            "type": "removalreasons",
+            "tags": ["deletion-request"],
+        },
+    )
+
+    Vocabulary.index.refresh()
+
+    return {
+        "spam": vocab_spam,
+        "test-record": vocab_test_record,
+    }
+
+
 @pytest.fixture()
 def cache():
     """Empty cache."""
@@ -1652,6 +1839,7 @@ RunningApp = namedtuple(
         "licenses_v",
         "funders_v",
         "awards_v",
+        "removal_reason_v",
         "moderator_role",  # Add moderator role by default to the app
     ],
 )
@@ -1675,6 +1863,7 @@ def running_app(
     licenses_v,
     funders_v,
     awards_v,
+    removal_reason_v,
     moderator_role,
 ):
     """This fixture provides an app with the typically needed db data loaded.
@@ -1699,6 +1888,7 @@ def running_app(
         licenses_v,
         funders_v,
         awards_v,
+        removal_reason_v,
         moderator_role,
     )
 
@@ -1772,25 +1962,34 @@ def admin_role_need(db):
 def embargoed_files_record(running_app, minimal_record, superuser_identity):
     """Embargoed files record."""
     service = current_rdm_records_service
-    today = arrow.utcnow().date().isoformat()
+    today = datetime.now(timezone.utc).date().isoformat()
 
     # Add embargo to record
-    with mock.patch("arrow.utcnow") as mock_arrow:
-        minimal_record["access"]["files"] = "restricted"
-        minimal_record["access"]["status"] = "embargoed"
-        minimal_record["access"]["embargo"] = dict(
-            active=True, until=today, reason=None
-        )
-
+    with mock.patch(
+        "invenio_rdm_records.records.systemfields.access.embargo.datetime"
+    ) as mock_arrow:
         # We need to set the current date in the past to pass the validations
-        mock_arrow.return_value = arrow.get(datetime(1954, 9, 29), tz.gettz("UTC"))
-        draft = service.create(superuser_identity, minimal_record)
-        record = service.publish(id_=draft.id, identity=superuser_identity)
+        mock_arrow.now.return_value = datetime(1954, 9, 29, tzinfo=timezone.utc)
 
-        RDMRecord.index.refresh()
+        with mock.patch(
+            "invenio_rdm_records.services.schemas.access.datetime"
+        ) as mock_arrow_access:
+            mock_arrow_access.now.return_value = datetime(
+                1954, 9, 29, tzinfo=timezone.utc
+            )
+            minimal_record["access"]["files"] = "restricted"
+            minimal_record["access"]["status"] = "embargoed"
+            minimal_record["access"]["embargo"] = dict(
+                active=True, until=today, reason=None
+            )
 
+            draft = service.create(superuser_identity, minimal_record)
+            record = service.publish(id_=draft.id, identity=superuser_identity)
+
+            RDMRecord.index.refresh()
+            mock_arrow_access.now.return_value = datetime.now(timezone.utc)
         # Recover current date
-        mock_arrow.return_value = arrow.get(datetime.utcnow())
+        mock_arrow.now.return_value = datetime.now(timezone.utc)
 
     return record
 
@@ -1799,25 +1998,36 @@ def embargoed_files_record(running_app, minimal_record, superuser_identity):
 def embargoed_record(running_app, minimal_record, superuser_identity):
     """Embargoed record."""
     service = current_rdm_records_service
-    today = arrow.utcnow().date().isoformat()
+    today = datetime.now(timezone.utc).date().isoformat()
 
     # Add embargo to record
-    with mock.patch("arrow.utcnow") as mock_arrow:
-        minimal_record["access"]["record"] = "restricted"
-        minimal_record["access"]["status"] = "embargoed"
-        minimal_record["access"]["embargo"] = dict(
-            active=True, until=today, reason=None
-        )
+    with mock.patch(
+        "invenio_rdm_records.records.systemfields.access.embargo.datetime"
+    ) as mock_arrow:
+        mock_arrow.now.return_value = datetime(1954, 9, 29, tzinfo=timezone.utc)
 
-        # We need to set the current date in the past to pass the validations
-        mock_arrow.return_value = arrow.get(datetime(1954, 9, 29), tz.gettz("UTC"))
-        draft = service.create(superuser_identity, minimal_record)
-        record = service.publish(id_=draft.id, identity=superuser_identity)
+        with mock.patch(
+            "invenio_rdm_records.services.schemas.access.datetime"
+        ) as mock_arrow_access:
+            mock_arrow_access.now.return_value = datetime(
+                1954, 9, 29, tzinfo=timezone.utc
+            )
 
-        RDMRecord.index.refresh()
+            minimal_record["access"]["record"] = "restricted"
+            minimal_record["access"]["status"] = "embargoed"
+            minimal_record["access"]["embargo"] = dict(
+                active=True, until=today, reason=None
+            )
 
+            # We need to set the current date in the past to pass the validations
+
+            draft = service.create(superuser_identity, minimal_record)
+            record = service.publish(id_=draft.id, identity=superuser_identity)
+
+            RDMRecord.index.refresh()
+            mock_arrow_access.now.return_value = datetime.now(timezone.utc)
         # Recover current date
-        mock_arrow.return_value = arrow.get(datetime.utcnow())
+        mock_arrow.now.return_value = datetime.now(timezone.utc)
 
     return record
 
@@ -1842,7 +2052,7 @@ def verified_user(UserFixture, app, db):
         password="testuser",
     )
     u.create(app, db)
-    u.user.verified_at = datetime.utcnow()
+    u.user.verified_at = datetime.now(timezone.utc)
     # Dumping `is_verified` requires authenticated user in tests
     u.identity.provides.add(Need(method="system_role", value="authenticated_user"))
     return u
@@ -1949,6 +2159,34 @@ def curator(UserFixture, community, inviter, app, db):
     curator.create(app, db)
     inviter(curator.id, community.id, "curator")
     return curator
+
+
+@pytest.fixture()
+def reviewer_user(UserFixture, app, db, index_users):
+    """An authenticated user with no community membership, usable as a request reviewer."""
+    u = UserFixture(
+        email="reviewer@inveniosoftware.org",
+        password="reviewer",
+        active=True,
+        confirmed=True,
+    )
+    u.create(app, db)
+    index_users()
+    return u
+
+
+@pytest.fixture()
+def non_community_user(UserFixture, app, db, index_users):
+    """An authenticated user with no community membership and no relation to any request."""
+    u = UserFixture(
+        email="non_community@inveniosoftware.org",
+        password="non_community",
+        active=True,
+        confirmed=True,
+    )
+    u.create(app, db)
+    index_users()
+    return u
 
 
 @pytest.fixture()
@@ -2107,7 +2345,10 @@ def record_factory(db, uploader, minimal_record, community, location):
             """Creates new record that belongs to the same community."""
             service = current_rdm_records_service
             files_service = service.draft_files
-            idty = uploader.identity
+            if isinstance(uploader, Identity):
+                idty = uploader
+            else:
+                idty = uploader.identity
             # create draft
             if file:
                 record_dict["files"] = {"enabled": True}

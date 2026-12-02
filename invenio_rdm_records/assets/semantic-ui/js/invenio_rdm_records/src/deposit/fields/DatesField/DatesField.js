@@ -1,15 +1,20 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2024 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-// Copyright (C) 2021 Graz University of Technology.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2024 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-FileCopyrightText: 2021 Graz University of Technology.
+ * SPDX-License-Identifier: MIT
+ */
 
-import React, { Component } from "react";
 import PropTypes from "prop-types";
-import { ArrayField, GroupField, SelectField, TextField } from "react-invenio-forms";
-import { Button, Form, Icon } from "semantic-ui-react";
+import {
+  ArrayField,
+  GroupField,
+  SelectField,
+  TextField,
+  showHideOverridable,
+  fieldCommonProps,
+} from "react-invenio-forms";
+import { Button, Form } from "semantic-ui-react";
 import _isEmpty from "lodash/isEmpty";
 import _matches from "lodash/matches";
 import _filter from "lodash/filter";
@@ -20,17 +25,22 @@ import { i18next } from "@translations/invenio_rdm_records/i18next";
 import { sortOptions } from "../../utils";
 import Overridable from "react-overridable";
 
-export class DatesField extends Component {
-  /** Top-level Dates Component */
-
-  /**
-   * Returns the required option if the current value passed does match it
-   * @param  {Object} currentValue The current value
-   * @param  {Array} arrayOfValues The array of values for the field
-   * @return {Object} The required option if any
-   */
-  getRequiredOption = (currentValue, arrayOfValues) => {
-    const { requiredOptions } = this.props;
+function DatesFieldComponent({
+  requiredOptions = [],
+  fieldPath,
+  options,
+  label = i18next.t("Dates"),
+  labelIcon = "calendar",
+  required = false,
+  showEmptyValue = false,
+  placeholder = i18next.t("YYYY-MM-DD or YYYY-MM-DD/YYYY-MM-DD"),
+  helpText = i18next.t(
+    "Format: DATE or DATE/DATE where DATE is YYYY or YYYY-MM or YYYY-MM-DD."
+  ),
+  addButtonLabel = i18next.t("Add date"),
+  optimized = true,
+}) {
+  const getRequiredOption = (currentValue, arrayOfValues) => {
     for (const requiredOption of requiredOptions) {
       // If more values matched we do take the first value
       const matchingValue = _filter(arrayOfValues, _matches(requiredOption))[0];
@@ -41,110 +51,102 @@ export class DatesField extends Component {
     return null;
   };
 
-  render() {
-    const {
-      fieldPath,
-      options,
-      label,
-      labelIcon,
-      placeholderDate,
-      required,
-      requiredOptions,
-      showEmptyValue,
-    } = this.props;
-
-    return (
-      <Overridable
-        id="InvenioRdmRecords.DatesField.AddDateArrayField.Container"
+  return (
+    <Overridable
+      id="InvenioRdmRecords.DepositForm.DatesField.Container"
+      fieldPath={fieldPath}
+      defaultNewValue={emptyDate}
+      label={label}
+      labelIcon={labelIcon}
+      required={required}
+      requiredOptions={requiredOptions}
+      showEmptyValue={showEmptyValue}
+      placeholder={placeholder}
+      helpText={helpText}
+      addButtonLabel={addButtonLabel}
+      optimized={optimized}
+    >
+      <ArrayField
+        addButtonLabel={addButtonLabel}
+        defaultNewValue={emptyDate}
         fieldPath={fieldPath}
+        helpText={helpText}
+        label={label}
+        labelIcon={labelIcon}
+        required={required}
+        requiredOptions={requiredOptions}
+        showEmptyValue={showEmptyValue}
       >
-        <ArrayField
-          addButtonLabel={i18next.t("Add date")} // TODO: Pass by prop
-          defaultNewValue={emptyDate}
-          fieldPath={fieldPath}
-          helpText={i18next.t(
-            "Format: DATE or DATE/DATE where DATE is YYYY or YYYY-MM or YYYY-MM-DD."
-          )}
-          label={label}
-          labelIcon={labelIcon}
-          required={required}
-          requiredOptions={requiredOptions}
-          showEmptyValue={showEmptyValue}
-        >
-          {({ array, arrayHelpers, indexPath, value }) => {
-            const fieldPathPrefix = `${fieldPath}.${indexPath}`;
-            const requiredOption = this.getRequiredOption(value, array);
-            const hasRequiredDateValue = _has(requiredOption, "date");
-            const hasRequiredTypeValue = _has(requiredOption, "type");
-            const hasRequiredDescriptionValue = _has(requiredOption, "description");
-            return (
-              <GroupField fieldPath={fieldPath} optimized>
-                <Overridable
-                  id="InvenioRdmRecords.DatesField.DateTextField.Container"
+        {({ array, arrayHelpers, indexPath, value }) => {
+          const fieldPathPrefix = `${fieldPath}.${indexPath}`;
+          const requiredOption = getRequiredOption(value, array);
+          const hasRequiredDateValue = _has(requiredOption, "date");
+          const hasRequiredTypeValue = _has(requiredOption, "type");
+          const hasRequiredDescriptionValue = _has(requiredOption, "description");
+          return (
+            <GroupField fieldPath={fieldPath} optimized={optimized}>
+              <Overridable
+                id="InvenioRdmRecords.DepositForm.DatesField.DateField"
+                fieldPath={`${fieldPathPrefix}.date`}
+              >
+                <TextField
                   fieldPath={`${fieldPathPrefix}.date`}
-                >
-                  <TextField
-                    fieldPath={`${fieldPathPrefix}.date`}
-                    label={i18next.t("Date")}
-                    placeholder={placeholderDate}
-                    disabled={hasRequiredDateValue}
-                    required
-                    width={5}
-                  />
-                </Overridable>
-                <Overridable
-                  id="InvenioRdmRecords.DatesField.TypeSelectField.Container"
+                  label={i18next.t("Date")}
+                  placeholder={placeholder}
+                  disabled={hasRequiredDateValue}
+                  required
+                  width={5}
+                />
+              </Overridable>
+              <Overridable
+                id="InvenioRdmRecords.DepositForm.DatesField.TypeField"
+                fieldPath={`${fieldPathPrefix}.type`}
+              >
+                <SelectField
                   fieldPath={`${fieldPathPrefix}.type`}
-                >
-                  <SelectField
-                    fieldPath={`${fieldPathPrefix}.type`}
-                    label={i18next.t("Type")}
-                    aria-label={i18next.t("Type")}
-                    options={sortOptions(options.type)}
-                    disabled={hasRequiredTypeValue}
-                    required
-                    width={5}
-                    optimized
-                  />
-                </Overridable>
-                <Overridable
-                  id="InvenioRdmRecords.DatesField.DescriptionTextField.Container"
+                  label={i18next.t("Type")}
+                  aria-label={i18next.t("Type")}
+                  noResultsMessage={i18next.t("No results found.")}
+                  options={sortOptions(options.type)}
+                  disabled={hasRequiredTypeValue}
+                  required
+                  width={5}
+                  optimized={optimized}
+                />
+              </Overridable>
+              <Overridable
+                id="InvenioRdmRecords.DepositForm.DatesField.DescriptionField"
+                disabled={hasRequiredDescriptionValue}
+                width={5}
+              >
+                <TextField
                   fieldPath={`${fieldPathPrefix}.description`}
-                >
-                  <TextField
-                    fieldPath={`${fieldPathPrefix}.description`}
-                    label={i18next.t("Description")}
-                    disabled={hasRequiredDescriptionValue}
-                    width={5}
+                  label={i18next.t("Description")}
+                  disabled={hasRequiredDescriptionValue}
+                  width={5}
+                />
+              </Overridable>
+              <Overridable id="InvenioRdmRecords.DepositForm.DatesField.RemoveButton">
+                <Form.Field>
+                  <Button
+                    aria-label={i18next.t("Remove field")}
+                    className="close-btn"
+                    disabled={!_isEmpty(requiredOption)}
+                    icon="close"
+                    onClick={() => arrayHelpers.remove(indexPath)}
+                    type="button"
                   />
-                </Overridable>
-                <Overridable id="InvenioRdmRecords.DatesField.RemoveFormField.Container">
-                  <Form.Field>
-                    <Button
-                      aria-label={i18next.t("Remove field")}
-                      className="close-btn"
-                      disabled={!_isEmpty(requiredOption)}
-                      icon
-                      onClick={() => arrayHelpers.remove(indexPath)}
-                      type="button"
-                    >
-                      <Icon name="close" />
-                    </Button>
-                  </Form.Field>
-                </Overridable>
-              </GroupField>
-            );
-          }}
-        </ArrayField>
-      </Overridable>
-    );
-  }
+                </Form.Field>
+              </Overridable>
+            </GroupField>
+          );
+        }}
+      </ArrayField>
+    </Overridable>
+  );
 }
 
-DatesField.propTypes = {
-  fieldPath: PropTypes.string.isRequired,
-  label: PropTypes.string,
-  labelIcon: PropTypes.string,
+DatesFieldComponent.propTypes = {
   options: PropTypes.shape({
     type: PropTypes.arrayOf(
       PropTypes.shape({
@@ -153,17 +155,13 @@ DatesField.propTypes = {
       })
     ),
   }).isRequired,
-  required: PropTypes.bool,
-  placeholderDate: PropTypes.string,
   requiredOptions: PropTypes.array,
   showEmptyValue: PropTypes.bool,
+  optimized: PropTypes.bool,
+  ...fieldCommonProps,
 };
 
-DatesField.defaultProps = {
-  label: i18next.t("Dates"),
-  labelIcon: "calendar",
-  placeholderDate: i18next.t("YYYY-MM-DD or YYYY-MM-DD/YYYY-MM-DD"),
-  required: false,
-  requiredOptions: [],
-  showEmptyValue: false,
-};
+export const DatesField = showHideOverridable(
+  "InvenioRdmRecords.DepositForm.DatesField",
+  DatesFieldComponent
+);

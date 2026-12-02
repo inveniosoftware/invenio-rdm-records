@@ -1,11 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021 CERN.
-# Copyright (C) 2023 Graz University of Technology.
-# Copyright (C) 2023 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021 CERN.
+# SPDX-FileCopyrightText: 2023 Graz University of Technology.
+# SPDX-FileCopyrightText: 2023 TU Wien.
+# SPDX-License-Identifier: MIT
 
 """Entity resolver for records aware of drafts and records."""
 
@@ -26,6 +22,7 @@ from sqlalchemy.orm.exc import NoResultFound
 
 from ..proxies import current_rdm_records_service
 from ..records.api import RDMDraft, RDMRecord
+from ..resources.serializers.ui.schema import record_version
 from ..services.config import RDMRecordServiceConfig
 from ..services.dummy import DummyExpandingService
 
@@ -63,6 +60,14 @@ class RDMRecordProxy(RecordProxy):
         public records, thus the `ghost_record` method will always kick in!
         """
         return {"id": record}
+
+    def pick_resolved_fields(self, identity, resolved_dict):
+        """Select which fields to return when resolving the reference."""
+        out = {"id": resolved_dict["id"]}
+        version = record_version(resolved_dict)
+        if version:
+            out["version"] = version
+        return out
 
     def get_needs(self, ctx=None):
         """Enrich request with record needs.
@@ -206,5 +211,5 @@ class EmailResolver(EntityResolver):
         return {"email": entity}
 
     def get_service(self):
-        """Return ``None``, because email addresses don't have a service."""
+        """Return `None`, because email addresses don't have a service."""
         return self._service

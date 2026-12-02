@@ -1,11 +1,8 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020 Northwestern University.
-# Copyright (C) 2021 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2024 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Access schema for RDM parent record."""
 
@@ -17,11 +14,12 @@ from marshmallow import Schema, fields, validate
 from marshmallow.validate import OneOf
 from marshmallow_utils.fields import (
     ISODateString,
-    SanitizedHTML,
     SanitizedUnicode,
     TZDateTime,
 )
 from marshmallow_utils.permissions import FieldPermissionsMixin
+
+from ..fields import SanitizedHTML
 
 
 class GrantSubject(Schema):

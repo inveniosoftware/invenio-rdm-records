@@ -1,24 +1,20 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020-2021 Northwestern University.
-# Copyright (C) 2021-2023 TU Wien.
-# Copyright (C) 2021 Graz University of Technology.
-# Copyright (C) 2022 Universität Hamburg.
-# Copyright (C) 2024 KTH Royal Institute of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2026 CERN.
+# SPDX-FileCopyrightText: 2020-2021 Northwestern University.
+# SPDX-FileCopyrightText: 2021-2023 TU Wien.
+# SPDX-FileCopyrightText: 2021-2025 Graz University of Technology.
+# SPDX-FileCopyrightText: 2022 Universität Hamburg.
+# SPDX-FileCopyrightText: 2024 KTH Royal Institute of Technology.
+# SPDX-License-Identifier: MIT
 
 """RDM Record Service."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
-import arrow
 from flask import current_app
-from invenio_access.permissions import system_user_id
+from invenio_access.permissions import system_identity, system_user_id
 from invenio_accounts.models import User
 from invenio_db import db
+from invenio_drafts_resources.resources.records.errors import DraftNotCreatedError
 from invenio_drafts_resources.services.records import RecordService
 from invenio_drafts_resources.services.records.uow import ParentRecordCommitOp
 from invenio_i18n import lazy_gettext as _
@@ -31,12 +27,16 @@ from invenio_records_resources.services.uow import (
     TaskOp,
     unit_of_work,
 )
+from invenio_requests.proxies import current_requests_service as requests_service
 from invenio_requests.services.results import EntityResolverExpandableField
 from invenio_search.engine import dsl
 from marshmallow import ValidationError
 from sqlalchemy.exc import NoResultFound
 
 from invenio_rdm_records.records.models import RDMRecordQuota, RDMUserQuota
+from invenio_rdm_records.requests.file_modification import FileModification
+from invenio_rdm_records.requests.quota_increase import QuotaIncrease
+from invenio_rdm_records.requests.record_deletion import RecordDeletion
 from invenio_rdm_records.services.pids.tasks import register_or_update_pid
 
 from ..records.systemfields.deletion_status import RecordDeletionStatusEnum
@@ -66,6 +66,15 @@ class RDMRecordService(RecordService):
         self._access = access_service
         self._pids = pids_service
         self._review = review_service
+        self._schema_tombstone = ServiceSchemaWrapper(
+            self, schema=self.config.schema_tombstone
+        )
+        self._schema_quota = ServiceSchemaWrapper(self, schema=self.config.schema_quota)
+        self._schema_user_quota = ServiceSchemaWrapper(
+            self,
+            # fall back for custom service configs that don't define it
+            schema=getattr(self.config, "schema_user_quota", self.config.schema_quota),
+        )
 
     #
     # Subservices
@@ -95,6 +104,7 @@ class RDMRecordService(RecordService):
         Expand community field to return community details.
         """
         return [
+            EntityResolverExpandableField("review.receiver"),
             EntityResolverExpandableField("parent.review.receiver"),
             ParentCommunitiesExpandableField("parent.communities.default"),
             EntityResolverExpandableField("parent.access.owned_by"),
@@ -103,12 +113,17 @@ class RDMRecordService(RecordService):
     @property
     def schema_tombstone(self):
         """Schema for tombstone information."""
-        return ServiceSchemaWrapper(self, schema=self.config.schema_tombstone)
+        return self._schema_tombstone
 
     @property
     def schema_quota(self):
         """Returns the featured data schema instance."""
-        return ServiceSchemaWrapper(self, schema=self.config.schema_quota)
+        return self._schema_quota
+
+    @property
+    def schema_user_quota(self):
+        """Returns the user quota schema instance."""
+        return self._schema_user_quota
 
     #
     # Service methods
@@ -160,7 +175,7 @@ class RDMRecordService(RecordService):
 
     def scan_expired_embargos(self, identity):
         """Scan for records with an expired embargo."""
-        today = arrow.utcnow().date().isoformat()
+        today = datetime.now(timezone.utc).date().isoformat()
 
         embargoed_q = (
             f"access.embargo.active:true AND access.embargo.until:[* TO {today}]"
@@ -252,6 +267,104 @@ class RDMRecordService(RecordService):
             expandable_fields=self.expandable_fields,
             expand=expand,
         )
+
+    @unit_of_work()
+    def request_deletion(self, identity, id_, data=None, uow=None, **kwargs):
+        """Request deletion of a record."""
+        record = self.record_cls.pid.resolve(id_)
+
+        if record.deletion_status.is_deleted:
+            raise DeletionStatusException(record, RecordDeletionStatusEnum.PUBLISHED)
+
+        # NOTE: For deletion requests, we delegate the permission check to the
+        # deletion policy class. This is because:
+        #
+        #   - deletion policies can be more complex than what the declarative permission
+        #     system can express
+        #   - we want to know which specific policy is being applied, since it will be
+        #     tracked in the record's tombstone or the created deletion request
+        policy_result = self.config.deletion_policy.evaluate(identity, record)
+        immediate_deletion = policy_result["immediate_deletion"]
+        request_deletion = policy_result["request_deletion"]
+
+        featured_disable = not (immediate_deletion.enabled or request_deletion.enabled)
+        allowed = immediate_deletion.allowed or request_deletion.allowed
+        if featured_disable or not allowed:  # bail early
+            raise PermissionDeniedError()
+
+        # Keep track of the immediate deletion policy ID
+        if immediate_deletion.policy:
+            data["policy_id"] = immediate_deletion.policy.get("id")
+
+        request = requests_service.create(
+            identity,
+            request_type=RecordDeletion,
+            topic=record,
+            creator=identity.user,
+            receiver=None,
+            data={"payload": data},
+            uow=uow,
+        )
+        request = requests_service.execute_action(
+            identity, request.id, "submit", uow=uow
+        )
+
+        if immediate_deletion.allowed:
+            request = requests_service.execute_action(
+                # NOTE: We use the system identity to accept the request, since
+                # technically the system-defined deletion policy was checked above
+                system_identity,
+                request.id,
+                "accept",
+                send_notification=False,
+                uow=uow,
+            )
+
+        return request
+
+    @unit_of_work()
+    def file_modification(self, identity, id_, data=None, uow=None, **kwargs):
+        """File modification of a record."""
+        record = self.record_cls.pid.resolve(id_)
+
+        policy_result = self.config.file_modification_policy.evaluate(identity, record)
+
+        immediate_file_mod = policy_result["immediate_file_modification"]
+
+        disabled = not immediate_file_mod.enabled
+        forbidden = not immediate_file_mod.allowed
+        if disabled or forbidden:  # bail early
+            raise PermissionDeniedError()
+
+        data["policy_id"] = immediate_file_mod.policy["id"]
+
+        request = requests_service.create(
+            identity,
+            request_type=FileModification,
+            topic=record,
+            creator=identity.user,
+            receiver=None,
+            data={"payload": data},
+            uow=uow,
+        )
+
+        request = requests_service.execute_action(
+            identity, request.id, "submit", uow=uow
+        )
+
+        if immediate_file_mod.allowed:
+            request = requests_service.execute_action(
+                # NOTE: We use the system identity to accept the request, since
+                # technically the system-defined file modification policy was
+                # checked above
+                system_identity,
+                request.id,
+                "accept",
+                send_notification=False,
+                uow=uow,
+            )
+
+        return request
 
     @unit_of_work()
     def update_tombstone(self, identity, id_, data, expand=False, uow=None):
@@ -592,7 +705,11 @@ class RDMRecordService(RecordService):
 
         If the draft has a "deleted" published record then we return 410.
         """
-        result = super().read_draft(identity, id_, expand=expand)
+        try:
+            result = super().read_draft(identity, id_, expand=expand)
+        except PermissionDeniedError:
+            # Avoid leaking information about the existence of the draft
+            raise DraftNotCreatedError(self.draft_cls.pid.field._pid_type, id_)
         # check that if there is a published deleted record then return 410
         draft = result._record
         if draft.is_published:
@@ -630,7 +747,7 @@ class RDMRecordService(RecordService):
                 draft.created
                 + current_app.config["RDM_RECORDS_RESTRICTION_GRACE_PERIOD"]
             )
-            if end_of_grace_period <= datetime.now():
+            if end_of_grace_period <= datetime.now(timezone.utc):
                 raise ValidationError(
                     _(
                         "Record visibility can not be changed to restricted "
@@ -650,7 +767,7 @@ class RDMRecordService(RecordService):
     #
     # Record file quota handling
     #
-    def _update_quota(self, record, quota_size, max_file_size, notes):
+    def _update_quota(self, record, quota_size, max_file_size, notes=None):
         """Update record with quota values."""
         record.quota_size = quota_size
         if max_file_size:
@@ -713,17 +830,22 @@ class RDMRecordService(RecordService):
         uow=None,
     ):
         """Set user files quota."""
-        user = User.query.get(id_)
+        user = db.session.get(User, id_)
 
         self.require_permission(identity, "manage_quota", record=user)
 
-        data, errors = self.schema_quota.load(
+        data, errors = self.schema_user_quota.load(
             data,
             context={
                 "identity": identity,
             },
             raise_errors=True,
         )
+        # Only touch the user's max additional quota if it was explicitly passed
+        # (``None`` resets it to the configured default)
+        set_max_additional = "max_additional_quota_size" in data
+        max_additional = data.pop("max_additional_quota_size", None)
+
         # Set quota
         if user.id == system_user_id:
             user_quota = None
@@ -737,9 +859,69 @@ class RDMRecordService(RecordService):
             # update user quota
             self._update_quota(user_quota, **data)
 
+        if set_max_additional:
+            user_quota.max_additional_quota_size = max_additional
+
         db.session.add(user_quota)
 
         return True
+
+    @unit_of_work()
+    def quota_increase(self, identity, id_, data={}, uow=None, **kwargs):
+        """Quota increase of a record."""
+        try:
+            record = self.record_cls.pid.resolve(id_)
+        except:
+            record = self.draft_cls.pid.resolve(id_, registered_only=False)
+
+        # Lock before the policy reads the user's granted quotas, so that concurrent
+        # increases for the same user cannot all pass the per-user cap
+        RDMUserQuota.lock_user(record.parent.access.owned_by.owner_id)
+
+        # The policy checks if the bucket's quota is allowed, so we temporarily
+        # set the bucket quota, evaluate the policy and restore the bucket quota
+        # before the new quota is actually applied when we accept the request below
+        original_quota = record.bucket.quota_size
+        record.bucket.quota_size = int(data.get("quota_size", 0)) * 10**9
+
+        policy_result = self.config.quota_increase_policy.evaluate(identity, record)
+
+        record.bucket.quota_size = original_quota
+
+        immediate_quota_increase = policy_result["immediate_quota_increase"]
+
+        disabled = not immediate_quota_increase.enabled
+        forbidden = not immediate_quota_increase.allowed
+        if disabled or forbidden:  # bail early
+            raise PermissionDeniedError()
+
+        if immediate_quota_increase.allowed:
+            request = requests_service.create(
+                identity,
+                request_type=QuotaIncrease,
+                topic=record,
+                creator=identity.user,
+                receiver=None,
+                data={"payload": data},
+                uow=uow,
+            )
+
+            request = requests_service.execute_action(
+                identity, request.id, "submit", uow=uow
+            )
+
+            request = requests_service.execute_action(
+                # NOTE: We use the system identity to accept the request, since
+                # technically the system-defined quota increase policy was
+                # checked above
+                system_identity,
+                request.id,
+                "accept",
+                send_notification=False,
+                uow=uow,
+            )
+
+            return request
 
     def search_revisions(self, identity, id_):
         """Return a list of record revisions."""

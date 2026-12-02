@@ -5,7 +5,9 @@
      en: Is cited by
      sv: Citeras av
      de: Wird zitiert von
+     es: Citado por
      cs: Je citován (čím)
+     ar: تم الاستشهاد به بواسطة
 - id: cites
   props:
      datacite: Cites
@@ -13,7 +15,9 @@
      en: Cites
      sv: Citerar
      de: Zitiert
+     es: Citas
      cs: Cituje (co)
+     ar: يستشهد بـ
 - id: issupplementto
   props:
      datacite: IsSupplementTo
@@ -21,7 +25,9 @@
      en: Is supplement to
      sv: Är supplement till
      de: Ergänzt
+     es: Es un suplemento de
      cs: Je doplňkem k (čemu)
+     ar: ملحق لـ
 - id: issupplementedby
   props:
      datacite: IsSupplementedBy
@@ -29,7 +35,9 @@
      en: Is supplemented by
      sv: Supplementerad av
      de: Wird ergänzt durch
+     es: Es complementado por
      cs: Má doplněk (co)
+     ar: يُستكمل بـ
 - id: iscontinuedby
   props:
      datacite: IsContinuedBy
@@ -37,7 +45,9 @@
      en: Is continued by
      sv: Är fortsatt av
      de: Wird fortgesetzt durch
+     es: Es continuado por
      cs: Je pokračováním (čeho)
+     ar: استكملت بـ
 - id: continues
   props:
      datacite: Continues
@@ -45,7 +55,9 @@
      en: Continues
      sv: Fortsätter
      de: Setzt fort
+     es: Continúa
      cs: Pokračuje (čím)
+     ar: تستكمل
 - id: isdescribedby
   props:
      datacite: IsDescribedBy
@@ -53,7 +65,9 @@
      en: Is described by
      sv: Beskrivs av
      de: Wird beschrieben von
+     es: Es descrito por
      cs: Je popsán (čím)
+     ar: تمّ وصفه بواسطة
 - id: describes
   props:
      datacite: Describes
@@ -61,7 +75,9 @@
      en: Describes
      sv: Beskriver
      de: Beschreibt
+     es: Describe
      cs: Popisuje (co)
+     ar: يصف
 - id: hasmetadata
   props:
      datacite: HasMetadata
@@ -69,7 +85,9 @@
     en: Has metadata
     sv: Har metadata
     de: Hat Metadaten in
+    es: Tiene metadatos
     cs: Má metadata
+    ar: له ميتاداتا
 - id: ismetadatafor
   props:
      datacite: IsMetadataFor
@@ -77,7 +95,9 @@
     en: Is metadata for
     sv: Är metadata för
     de: Hat Metadaten für
+    es: Es metadatos para
     cs: Je metadaty pro
+    ar: هو ميتاداتا لـ
 - id: hasversion
   props:
      datacite: HasVersion
@@ -85,7 +105,9 @@
      en: Has version
      sv: Har version
      de: Hat versionierte Instanz
+     es: Tiene versión
      cs: Má verzi
+     ar: له إصدار
 - id: isversionof
   props:
      datacite: IsVersionOf
@@ -93,7 +115,9 @@
      en: Is version of
      sv: Är version av
      de: Ist eine Version von
+     es: Es versión de
      cs: Je verzí (čeho)
+     ar: هو إصدار لـ
 - id: isnewversionof
   props:
      datacite: IsNewVersionOf
@@ -101,7 +125,9 @@
      en: Is new version of
      sv: Är en ny version av
      de: Ist eine neue Version von
+     es: Es una nueva versión de
      cs: Je novou verzí (čeho)
+     ar: هو إصدار جديد لـ
 - id: ispreviousversionof
   props:
      datacite: IsPreviousVersionOf
@@ -109,7 +135,9 @@
      en: Is previous version of
      sv: Är en tidigare version av
      de: Ist eine vorherige Version von
+     es: Es una versión anterior de
      cs: Je předchozí verzí (čeho)
+     ar: هو إصدار سابق لـ
 - id: ispartof
   props:
      datacite: IsPartOf
@@ -117,7 +145,9 @@
      en: Is part of
      sv: Är del av
      de: Ist Teil von
+     es: Es parte de
      cs: Je součástí (čeho)
+     ar: جزء من
 - id: haspart
   props:
      datacite: HasPart
@@ -125,7 +155,9 @@
      en: Has part
      sv: Innehåller följande del
      de: Umfasst folgenden Teil
+     es: Tiene parte
      cs: Má část/i (co)
+     ar: يحتوي على الجزء التالي
 - id: ispublishedin
   props:
      datacite: IsPublishedIn
@@ -133,7 +165,9 @@
      en: Is published in
      sv: Är publicerad i
      de: Ist veröffentlicht in
+     es: Se publica en
      cs: Je publikován v
+     ar: نشر في
 - id: isreferencedby
   props:
      datacite: IsReferencedBy
@@ -141,7 +175,9 @@
      en: Is referenced by
      sv: Hänvisas till av
      de: Wird referenziert von
+     es: Es referenciado por
      cs: Je na něj odkazováno z (čeho)
+     ar: أعتمد كمرجع بـ
 - id: references
   props:
      datacite: References
@@ -149,7 +185,9 @@
      en: References
      sv: Hänvisar till
      de: Referenziert
+     es: Referencias
      cs: Odkazuje na (co)
+     ar: إعتمد المرجع
 - id: isdocumentedby
   props:
      datacite: IsDocumentedBy
@@ -157,7 +195,9 @@
      en: Is documented by
      sv: Är dokumenterad av
      de: Wird dokumentiert von
+     es: Es documentado por
      cs: Je zdokumentován (čím)
+     ar: تمّ توثيقه بواسطة
 - id: documents
   props:
      datacite: Documents
@@ -165,7 +205,9 @@
      en: Documents
      sv: Dokumenterar
      de: Dokumentiert
+     es: Documentos
      cs: Dokumentuje (co)
+     ar: وثائق
 - id: iscompiledby
   props:
      datacite: IsCompiledBy
@@ -173,7 +215,9 @@
      en: Is compiled by
      sv: Är sammanställd av
      de: Kompiliert durch
+     es: Es compilado por
      cs: Je kompilován (čím)
+     ar: تمّ تجميعه بواسطة
 - id: compiles
   props:
      datacite: Compiles
@@ -181,7 +225,9 @@
      en: Compiles
      sv: Sammanställer
      de: Kompiliert
+     es: Compila
      cs: Kompiluje (co)
+     ar: يجمّع
 - id: isvariantformof
   props:
      datacite: IsVariantFormOf
@@ -189,7 +235,9 @@
      en: Is variant form of
      sv: Är en variant av
      de: Ist eine Variante von
+     es: Es una forma variante de
      cs: Je variantou (čeho)
+     ar: هو شكل آخر لـ
 - id: isoriginalformof
   props:
      datacite: IsOriginalFormOf
@@ -197,7 +245,9 @@
      en: Is original form of
      sv: Är originalet av
      de: Ist das Orginal von
+     es: Es la forma original de
      cs: Je původní variantou (čeho)
+     ar: هو الشكل الأصلي لـ
 - id: isidenticalto
   props:
      datacite: IsIdenticalTo
@@ -205,7 +255,9 @@
      en: Is identical to
      sv: Är identisk med
      de: Ist identisch mit
+     es: Es idéntico a
      cs: Je identický s (čím)
+     ar: مطابق لـ
 - id: isreviewedby
   props:
      datacite: IsReviewedBy
@@ -213,7 +265,9 @@
      en: Is reviewed by
      sv: Är granskad av
      de: Wird begutachtet von
+     es: Es revisado por
      cs: Je recenzován (čím)
+     ar: تمت مراجعته بواسطة
 - id: reviews
   props:
      datacite: Reviews
@@ -221,7 +275,9 @@
      en: Reviews
      sv: Granskar
      de: Begutachtet
+     es: Revisiones
      cs: Recenzuje (co)
+     ar: التقييمات
 - id: isderivedfrom
   props:
      datacite: IsDerivedFrom
@@ -229,7 +285,9 @@
      en: Is derived from
      sv: Härrör från
      de: Wird abgeleitet von
+     es: Se deriva de
      cs: Je odvozen od (čeho)
+     ar: مشتق من
 - id: issourceof
   props:
      datacite: IsSourceOf
@@ -237,7 +295,9 @@
      en: Is source of
      sv: Är källa till
      de: Ist Quelle von
+     es: Es fuente de
      cs: Je zdrojem odvozené verze
+     ar: مصدر لـ
 - id: isrequiredby
   props:
      datacite: IsRequiredBy
@@ -245,7 +305,9 @@
      en: Is required by
      sv: Krävs av
      de: Wird gefordert von
+     es: Es requerido por
      cs: Je požadován (čím)
+     ar: مطلوب من قبل
 - id: requires
   props:
      datacite: Requires
@@ -253,7 +315,9 @@
      en: Requires
      sv: Kräver
      de: Setzt voraus
+     es: Requiere
      cs: Požaduje (co)
+     ar: يتطلب
 - id: isobsoletedby
   props:
      datacite: IsObsoletedBy
@@ -261,7 +325,9 @@
      en: Is obsoleted by
      sv: Ersätts av
      de: Wird ersetzt durch
+     es: Está obsoleto por
      cs: Je nahrazen (čím)
+     ar: أصبح متقادمًا بواسطة
 - id: obsoletes
   props:
      datacite: Obsoletes
@@ -269,4 +335,41 @@
      en: Obsoletes
      sv: Ersätter
      de: Ersetzt
+     es: Obsoletos
      cs: Nahrazuje (co)
+     ar: متقادم
+- id: istranslationof
+  props:
+     datacite: IsTranslationOf
+  title:
+     en: Is translation of
+     sv: Är översättning av
+     de: Ist Übersetzung von
+- id: hastranslation
+  props:
+     datacite: HasTranslation
+  title:
+     en: Has translation
+     sv: Har översättning
+     de: Hat Übersetzung
+- id: iscollectedby
+  props:
+     datacite: IsCollectedBy
+  title:
+     en: Is collected by
+     sv: Samlas in av
+     de: Wird gesammelt von
+- id: collects
+  props:
+     datacite: Collects
+  title:
+     en: Collects
+     sv: Samlar in
+     de: Sammelt
+- id: other
+  props:
+     datacite: Other
+  title:
+     en: Other
+     sv: Annat
+     de: Andere

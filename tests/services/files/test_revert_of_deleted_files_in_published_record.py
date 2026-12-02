@@ -1,10 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021 CERN.
-# Copyright (C) 2021 Northwestern University.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021-2026 CERN.
+# SPDX-FileCopyrightText: 2021 Northwestern University.
+# SPDX-License-Identifier: MIT
 
 """Test some permissions on RDMRecordFilesResource.
 
@@ -82,7 +78,9 @@ def test_revert_of_deleted_files_in_published_record(
     deleted_file = all_files["test.pdf"]
 
     # revert deleted file
-    deleted_file.revert(deleted_file.revision_id - 1)
+    # note that the list of revision IDs may have "holes" in it, so we use
+    # negative array indexing to find the second-to-last revision
+    deleted_file.revert(deleted_file.revisions[-2].revision_id)
 
     files = service.files.list_files(identity_simple, record.id)
     files_keys = [f["key"] for f in files.to_dict()["entries"]]

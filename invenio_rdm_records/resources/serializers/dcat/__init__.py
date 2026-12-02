@@ -1,17 +1,13 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2025 CERN
-# Copyright (C) 2025 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2025 CERN
+# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Datacite to DCAT serializer."""
 
 import mimetypes
 from importlib.resources import files
 
-from datacite import schema43
+from datacite import schema45
 from flask_resources import BaseListSchema, MarshmallowSerializer
 from flask_resources.serializers import SimpleSerializer
 from idutils import detect_identifier_schemes, to_url
@@ -178,7 +174,7 @@ class DCATSerializer(MarshmallowSerializer):
                     namespaces=namespaces,
                 )[0]
 
-                if subject_element:
+                if subject_element is not None:
                     # Add the valueURI to the dct:subject element as rdf:about
                     subject_element.set(
                         "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about", value_uri
@@ -202,8 +198,8 @@ class DCATSerializer(MarshmallowSerializer):
 
     def transform_with_xslt(self, dc_record, **kwargs):
         """Transform record with XSLT."""
-        dc_etree = schema43.dump_etree(dc_record)
-        dc_namespace = schema43.ns[None]
+        dc_etree = schema45.dump_etree(dc_record)
+        dc_namespace = schema45.ns[None]
         dc_etree.tag = "{{{0}}}resource".format(dc_namespace)
         dcat_etree = self.xslt_transform_func(dc_etree).getroot()
 

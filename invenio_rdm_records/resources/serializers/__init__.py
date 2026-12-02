@@ -1,11 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2025 CERN.
-# Copyright (C) 2020 Northwestern University.
-# Copyright (C) 2021 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2025 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2021 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Record response serializers.
 
@@ -19,9 +15,15 @@ performance for the OAI-PMH server and search results serialzations.
 from .bibtex import BibtexSerializer
 from .cff import CFFSerializer
 from .codemeta import CodemetaSerializer
+from .crossref import CrossrefXMLSerializer
 from .csl import CSLJSONSerializer, StringCitationSerializer
 from .csv import CSVRecordSerializer
-from .datacite import DataCite43JSONSerializer, DataCite43XMLSerializer
+from .datacite import (
+    DataCite43JSONSerializer,
+    DataCite43XMLSerializer,
+    DataCite45JSONSerializer,
+    DataCite45XMLSerializer,
+)
 from .datapackage import DataPackageSerializer
 from .dcat import DCATSerializer
 from .dublincore import DublinCoreJSONSerializer, DublinCoreXMLSerializer
@@ -43,10 +45,13 @@ from .ui import UIJSONSerializer
 __all__ = (
     "BibtexSerializer",
     "CFFSerializer",
+    "CrossrefXMLSerializer",
     "CSLJSONSerializer",
     "CSVRecordSerializer",
     "DataCite43JSONSerializer",
     "DataCite43XMLSerializer",
+    "DataCite45JSONSerializer",
+    "DataCite45XMLSerializer",
     "DataPackageSerializer",
     "DublinCoreJSONSerializer",
     "DublinCoreXMLSerializer",

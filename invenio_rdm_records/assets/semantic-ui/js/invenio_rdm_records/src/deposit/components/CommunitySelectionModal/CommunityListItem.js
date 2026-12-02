@@ -1,21 +1,24 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2024 CERN.
-// Copyright (C) 2024 KTH Royal Institute of Technology.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2024 CERN.
+ * SPDX-FileCopyrightText: 2024 KTH Royal Institute of Technology.
+ * SPDX-License-Identifier: MIT
+ */
 
 import { i18next } from "@translations/invenio_rdm_records/i18next";
 import { get } from "lodash";
 import _capitalize from "lodash/capitalize";
 import PropTypes from "prop-types";
-import React, { useContext } from "react";
+import { useContext } from "react";
 import { Button, Icon, Label } from "semantic-ui-react";
 import { CommunityCompactItem } from "@js/invenio_communities/community";
 import { CommunityContext } from "./CommunityContext";
 import { InvenioPopup } from "react-invenio-forms";
 
-export const CommunityListItem = ({ result, record, isInitialSubmission }) => {
+export const CommunityListItem = ({
+  result,
+  record = null,
+  isInitialSubmission = true,
+}) => {
   const {
     setLocalCommunity,
     getChosenCommunity,
@@ -27,7 +30,7 @@ export const CommunityListItem = ({ result, record, isInitialSubmission }) => {
   const itemSelected = getChosenCommunity()?.id === result.id;
   const userMembership = userCommunitiesMemberships[result["id"]];
   const invalidPermissionLevel =
-    record.access.record === "public" && result.access.visibility === "restricted";
+    record?.access.record === "public" && result.access.visibility === "restricted";
   const canSubmitRecord = result.ui.permissions.can_submit_record;
   const hasTheme = get(result, "theme.enabled");
   const dedicatedUpload = isInitialSubmission && hasTheme;
@@ -126,10 +129,6 @@ export const CommunityListItem = ({ result, record, isInitialSubmission }) => {
 
 CommunityListItem.propTypes = {
   result: PropTypes.object.isRequired,
-  record: PropTypes.object.isRequired,
+  record: PropTypes.object,
   isInitialSubmission: PropTypes.bool,
-};
-
-CommunityListItem.defaultProps = {
-  isInitialSubmission: true,
 };

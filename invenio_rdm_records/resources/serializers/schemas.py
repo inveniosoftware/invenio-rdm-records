@@ -1,14 +1,11 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 CERN
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2026 CERN
+# SPDX-FileCopyrightText: 2026 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Base parsing functions for the various serializers."""
 
+from invenio_records.dictutils import dict_lookup
 from marshmallow import missing
-from pydash import py_
 
 
 class CommonFieldsMixin:
@@ -16,7 +13,7 @@ class CommonFieldsMixin:
 
     def get_doi(self, obj):
         """Get DOI."""
-        if self.context.get("doi_all_versions", False):
+        if getattr(self, "doi_all_versions", False):
             # If all versions export is requested, we return the DOI from the parent
             if "doi" in obj["parent"]["pids"]:
                 return obj["parent"]["pids"]["doi"]["identifier"]
@@ -60,7 +57,7 @@ class CommonFieldsMixin:
 
     def get_titles(self, obj):
         """Get titles."""
-        title = py_.get(obj, "metadata.title")
+        title = dict_lookup(obj, "metadata.title", default=None)
         return [title] if title else missing
 
     def get_identifiers(self, obj):

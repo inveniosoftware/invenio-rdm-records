@@ -1,18 +1,16 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2025 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-// Copyright (C) 2025 KTH Royal Institute of Technology.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2025 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-FileCopyrightText: 2025 KTH Royal Institute of Technology.
+ * SPDX-License-Identifier: MIT
+ */
 
 import { DateTime } from "luxon";
-import React from "react";
 import PropTypes from "prop-types";
 import { i18next } from "@translations/invenio_rdm_records/i18next";
 import { Icon, Message } from "semantic-ui-react";
 
-export const AccessMessage = ({ access, metadataOnly, accessCommunity }) => {
+export const AccessMessage = ({ access, metadataOnly = false, accessCommunity }) => {
   const recordPublic = access.record === "public";
   const filesPublic = access.files === "public";
   const communityPublic = accessCommunity === "public";
@@ -121,8 +119,4 @@ AccessMessage.propTypes = {
   access: PropTypes.object.isRequired,
   metadataOnly: PropTypes.bool,
   accessCommunity: PropTypes.string.isRequired,
-};
-
-AccessMessage.defaultProps = {
-  metadataOnly: false,
 };

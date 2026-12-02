@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2024 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2024 CERN.
+# SPDX-License-Identifier: MIT
 
 """Tests community records resources."""
 
@@ -18,7 +14,9 @@ def service():
     return current_community_records_service
 
 
-def test_remove_community(client, curator, record_community, headers, community):
+def test_remove_community_from_record(
+    client, curator, record_community, headers, community
+):
     """Remove a record from the community."""
     client = curator.login(client)
     record = record_community.create_record()

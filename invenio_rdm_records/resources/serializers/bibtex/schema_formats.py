@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2025 CERN
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2025 CERN
+# SPDX-License-Identifier: MIT
 
 """BibTex Schema formaters, helper file for schema.py file."""
 
@@ -13,8 +9,7 @@ class BibTexFormatter:
 
     It defines each bibtex entry type supported by the default biblatex data model along with the fields supported by each type.
 
-    .. seealso::
-
+    See Also:
         Entry types follow the specification from https://mirror.foobar.to/CTAN/macros/latex/contrib/biblatex/doc/biblatex.pdf and legacy Zenodo.
     """
 

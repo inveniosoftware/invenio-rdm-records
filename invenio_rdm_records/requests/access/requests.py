@@ -1,25 +1,23 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 TU Wien.
-# Copyright (C) 2024 KTH Royal Institute of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 TU Wien.
+# SPDX-FileCopyrightText: 2024 KTH Royal Institute of Technology.
+# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Access requests for records."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import marshmallow as ma
-from flask import g
-from invenio_access.permissions import authenticated_user, system_identity
+from invenio_access.permissions import system_identity
 from invenio_drafts_resources.services.records.uow import ParentRecordCommitOp
 from invenio_i18n import gettext as t
 from invenio_i18n import lazy_gettext as _
 from invenio_notifications.services.uow import NotificationOp
+from invenio_records_resources.services import ConditionalLink, EndpointLink
 from invenio_requests import current_events_service
-from invenio_requests.customizations import RequestType, actions
+from invenio_requests.customizations import actions
 from invenio_requests.customizations.event_types import CommentEventType
+from invenio_requests.services.events.config import request_event_anchor
 from marshmallow import ValidationError, fields, validates
 from marshmallow_utils.permissions import FieldPermissionsMixin
 
@@ -34,6 +32,7 @@ from invenio_rdm_records.notifications.builders import (
     UserAccessRequestDeclineNotificationBuilder,
     UserAccessRequestSubmitNotificationBuilder,
 )
+from invenio_rdm_records.requests.base import BaseRequest
 
 from ...proxies import current_rdm_records_service as service
 
@@ -164,7 +163,7 @@ class GuestAcceptAction(actions.AcceptAction):
         # TODO date calculation could be done elsewhere ?
         if days:
             data["expires_at"] = (
-                (datetime.utcnow() + timedelta(days=days)).date().isoformat()
+                (datetime.now(timezone.utc) + timedelta(days=days)).date().isoformat()
             )
         link = service.access.create_secret_link(identity, record.id, data)
         access_url = f"{record.links['self_html']}?token={link._link.token}"
@@ -240,10 +239,31 @@ class UserAcceptAction(actions.AcceptAction):
         super().execute(identity, uow)
 
 
+def _is_created_by_current_user(request, vars):
+    """Check if the current identity is the creator of the request."""
+    creator_ref = request.created_by.reference_dict
+    identity = vars.get("identity")
+
+    if not identity:
+        return False
+
+    creator_id = creator_ref.get("user")
+    if creator_id:
+        return str(identity.id) == str(creator_id)
+
+    # fallback for anonymous users
+    creator_email = creator_ref.get("email")
+    if not creator_email:
+        return False
+
+    payload = request.get("payload") or {}
+    return str(payload.get("email")) == str(creator_email)
+
+
 #
 # Requests
 #
-class UserAccessRequest(RequestType):
+class UserAccessRequest(BaseRequest):
     """Access request type coming from a user."""
 
     type_id = "user-access-request"
@@ -255,9 +275,14 @@ class UserAccessRequest(RequestType):
     allowed_receiver_ref_types = ["user", "community"]
     allowed_topic_ref_types = ["record"]
 
-    def _update_link_config(self, **context_vars):
-        """Update the 'ui' variable for generation of links."""
-        return {"ui": context_vars["ui"] + "/access"}
+    links_item = {
+        "self_html": EndpointLink(
+            "invenio_app_rdm_requests.user_dashboard_request_view",
+            params=["request_pid_value"],
+            vars=lambda obj, vars: vars.update(request_pid_value=vars["request"].id),
+            anchor=request_event_anchor,
+        )
+    }
 
     available_actions = {
         "create": actions.CreateAction,
@@ -275,7 +300,7 @@ class UserAccessRequest(RequestType):
     }
 
 
-class GuestAccessRequest(RequestType):
+class GuestAccessRequest(BaseRequest):
     """Access request type coming from a guest."""
 
     type_id = "guest-access-request"
@@ -286,6 +311,28 @@ class GuestAccessRequest(RequestType):
     allowed_creator_ref_types = ["email"]
     allowed_receiver_ref_types = ["user", "community"]
     allowed_topic_ref_types = ["record"]
+
+    links_item = {
+        "self_html": ConditionalLink(
+            cond=_is_created_by_current_user,
+            if_=EndpointLink(
+                "invenio_app_rdm_requests.read_request",
+                params=["request_pid_value"],
+                vars=lambda obj, vars: vars.update(
+                    request_pid_value=vars["request"].id
+                ),
+                anchor=request_event_anchor,
+            ),
+            else_=EndpointLink(
+                "invenio_app_rdm_requests.user_dashboard_request_view",
+                params=["request_pid_value"],
+                vars=lambda obj, vars: vars.update(
+                    request_pid_value=vars["request"].id
+                ),
+                anchor=request_event_anchor,
+            ),
+        )
+    }
 
     @classmethod
     def _create_payload_cls(cls):
@@ -298,18 +345,6 @@ class GuestAccessRequest(RequestType):
                 unknown = ma.RAISE
 
         cls.payload_schema_cls = PayloadBaseSchema
-
-    def _update_link_config(self, **context_vars):
-        """Fix the prefix required for "self_html"."""
-        prefix = "/me"
-
-        if hasattr(g, "identity"):
-            identity = context_vars.get("identity", g.identity)
-
-            if authenticated_user not in identity.provides:
-                prefix = "/access"
-
-        return {"ui": context_vars["ui"] + prefix}
 
     @validates("secret_link_expiration")
     def _validate_days(self, value):

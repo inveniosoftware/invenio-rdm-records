@@ -1,33 +1,56 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-// Copyright (C) 2021 Graz University of Technology.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-FileCopyrightText: 2021 Graz University of Technology.
+ * SPDX-License-Identifier: MIT
+ */
 
-import React, { Component } from "react";
 import PropTypes from "prop-types";
-import { FieldLabel, RemoteSelectField } from "react-invenio-forms";
+import {
+  FieldLabel,
+  RemoteSelectField,
+  showHideOverridable,
+  fieldCommonProps,
+} from "react-invenio-forms";
 import { i18next } from "@translations/invenio_rdm_records/i18next";
+import Overridable from "react-overridable";
 
-export class LanguagesField extends Component {
-  render() {
-    const {
-      fieldPath,
-      label,
-      labelIcon,
-      required,
-      multiple,
-      placeholder,
-      clearable,
-      initialOptions,
-      serializeSuggestions: serializeSuggestionsFunc,
-      ...uiProps
-    } = this.props;
-    const serializeSuggestions = serializeSuggestionsFunc || null;
+function LanguagesFieldComponent({
+  fieldPath,
+  label = i18next.t("Languages"),
+  labelIcon = "globe",
+  multiple = true,
+  placeholder = i18next.t(
+    'Search for a language by name (e.g "eng", "fr" or "Polish")'
+  ),
+  clearable = true,
+  initialOptions = undefined,
+  serializeSuggestions: serializeSuggestionsFunc = undefined,
+  required = false,
+  disabled,
+  helpText,
+  noQueryMessage = i18next.t("Search for languages..."),
+  noResultsMessage = i18next.t("No results found."),
+  ...uiProps
+}) {
+  const serializeSuggestions = serializeSuggestionsFunc || null;
 
-    return (
+  return (
+    <Overridable
+      id="InvenioRdmRecords.DepositForm.LanguagesField.Input"
+      fieldPath={fieldPath}
+      placeholder={placeholder}
+      required={required}
+      disabled={disabled}
+      clearable={clearable}
+      multiple={multiple}
+      initialSuggestions={initialOptions}
+      labelIcon={labelIcon}
+      label={label}
+      helpText={helpText}
+      noQueryMessage={noQueryMessage}
+      noResultsMessage={noResultsMessage}
+    >
       <RemoteSelectField
         fieldPath={fieldPath}
         suggestionAPIUrl="/api/vocabularies/languages"
@@ -35,27 +58,29 @@ export class LanguagesField extends Component {
           Accept: "application/vnd.inveniordm.v1+json",
         }}
         placeholder={placeholder}
+        helpText={helpText}
         required={required}
+        disabled={disabled}
         clearable={clearable}
         multiple={multiple}
         initialSuggestions={initialOptions}
         label={<FieldLabel htmlFor={fieldPath} icon={labelIcon} label={label} />}
-        noQueryMessage={i18next.t("Search for languages...")}
+        noQueryMessage={noQueryMessage}
+        noResultsMessage={noResultsMessage}
         {...(serializeSuggestions && { serializeSuggestions })}
         {...uiProps}
       />
-    );
-  }
+    </Overridable>
+  );
 }
 
-LanguagesField.propTypes = {
+LanguagesFieldComponent.propTypes = {
   fieldPath: PropTypes.string.isRequired,
-  label: PropTypes.string,
-  labelIcon: PropTypes.string,
-  required: PropTypes.bool,
   multiple: PropTypes.bool,
   clearable: PropTypes.bool,
   placeholder: PropTypes.string,
+  noQueryMessage: PropTypes.string,
+  noResultsMessage: PropTypes.string,
   initialOptions: PropTypes.arrayOf(
     PropTypes.shape({
       key: PropTypes.string,
@@ -64,15 +89,10 @@ LanguagesField.propTypes = {
     })
   ),
   serializeSuggestions: PropTypes.func,
+  ...fieldCommonProps,
 };
 
-LanguagesField.defaultProps = {
-  label: i18next.t("Languages"),
-  labelIcon: "globe",
-  multiple: true,
-  clearable: true,
-  placeholder: i18next.t('Search for a language by name (e.g "eng", "fr" or "Polish")'),
-  required: false,
-  initialOptions: undefined,
-  serializeSuggestions: undefined,
-};
+export const LanguagesField = showHideOverridable(
+  "InvenioRdmRecords.DepositForm.LanguagesField",
+  LanguagesFieldComponent
+);

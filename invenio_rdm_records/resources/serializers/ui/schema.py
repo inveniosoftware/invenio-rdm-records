@@ -1,16 +1,11 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2025 CERN.
-# Copyright (C) 2020 Northwestern University.
-# Copyright (C) 2021-2025 Graz University of Technology.
-# Copyright (C) 2022-2023 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2025 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2021-2025 Graz University of Technology.
+# SPDX-FileCopyrightText: 2022-2026 TU Wien.
+# SPDX-License-Identifier: MIT
 
 """Record response serializers."""
 
-from copy import deepcopy
 from functools import partial
 
 from babel_edtf import parse_edtf
@@ -27,12 +22,20 @@ from invenio_vocabularies.contrib.awards.serializer import AwardL10NItemSchema
 from invenio_vocabularies.contrib.funders.serializer import FunderL10NItemSchema
 from invenio_vocabularies.resources import L10NString, VocabularyL10Schema
 from marshmallow import Schema, fields, missing, post_dump, pre_dump
-from marshmallow_utils.fields import FormatDate as FormatDate_
-from marshmallow_utils.fields import FormatEDTF as FormatEDTF_
-from marshmallow_utils.fields import SanitizedHTML, SanitizedUnicode, StrippedHTML
+from marshmallow_utils.fields import (
+    FormatDate,
+    FormatEDTF,
+    SanitizedHTML,
+    SanitizedUnicode,
+    StrippedHTML,
+)
 from marshmallow_utils.fields.babel import gettext_from_dict
+from marshmallow_utils.html import strip_html
 from pyparsing import ParseException
 
+from ....services.request_policies import RDMRecordDeletionPolicy
+from ....services.schemas.fields import SanitizedHTML
+from ....utils import simple_deepcopy
 from .fields import AccessStatusField
 
 
@@ -44,11 +47,6 @@ def current_default_locale():
     return "en"
 
 
-# Partial to make short definitions in below schema.
-FormatEDTF = partial(FormatEDTF_, locale=get_locale)
-FormatDate = partial(FormatDate_, locale=get_locale)
-
-
 def make_affiliation_index(attr, obj, *args):
     """Serializes creators/contributors for easier UI consumption.
 
@@ -57,7 +55,7 @@ def make_affiliation_index(attr, obj, *args):
     changes to fix RemovedInMarshmallow4Warning
     """
     # Copy so we don't modify in place the existing dict.
-    creators = deepcopy(obj.get("metadata", {}).get(attr))
+    creators = simple_deepcopy(obj.get("metadata", {}).get(attr))
     if not creators:
         return missing
 
@@ -99,25 +97,13 @@ def record_version(obj):
     field_data = obj.get("metadata", {}).get("version")
 
     if not field_data:
-        return f"v{obj['versions']['index']}"
+        field_data = obj.get("versions", {}).get("index")
+        if field_data:
+            return f"v{field_data}"
+        # If both metadata.version and versions.index are not available, return None as it is not published yet
+        return None
 
     return field_data
-
-
-def mask_removed_by(obj):
-    """Mask information about who removed the record."""
-    return_value = _("Unknown")
-    removed_by = obj.get("removed_by", None)
-
-    if removed_by is not None:
-        user = removed_by.get("user", None)
-
-        if user == "system":
-            return_value = _("System (automatic)")
-        elif user is not None:
-            return_value = _("Admin")
-
-    return return_value
 
 
 def get_coordinates(obj):
@@ -294,20 +280,28 @@ def compute_publishing_information(obj):
     def _format_thesis(thesis):
         """Formats a thesis entry into a string based on its attributes."""
         if not isinstance(thesis, dict):
-            return thesis
-
+            return strip_html(thesis) if isinstance(thesis, str) else thesis
+        university = thesis.get("university")
+        if university:
+            university = strip_html(university)
         department = thesis.get("department")
-        department = f" ({department})" if department else ""
-        date_submitted = thesis.get("date_submitted")
-        date_defended = thesis.get("date_defended")
-        submitted = f"{_('Submitted: ')}{date_submitted}" if date_submitted else ""
-        defended = f"{_('Defended: ')}{date_defended}" if date_defended else ""
-        return (
-            f"{thesis.get('university')} {department}, {thesis.get('type')}, "
-            f"{submitted}, {defended}"
-        )
+        if department:
+            department = strip_html(department)
+        thesis_type = thesis.get("type")
+        if thesis_type:
+            thesis_type = strip_html(thesis_type)
+        if university and department:
+            university = f"{university} ({department})"
+        elif university is None:
+            university = department
 
-        return ", ".join(filter(None, formatted))
+        date_submitted = thesis.get("date_submitted")
+        submitted = f"{_('Submitted: ')}{date_submitted}" if date_submitted else None
+        date_defended = thesis.get("date_defended")
+        defended = f"{_('Defended: ')}{date_defended}" if date_defended else None
+
+        fields = [university, thesis_type, submitted, defended]
+        return ", ".join(filter(None, fields))
 
     attr = "custom_fields"
     field = obj.get(attr, {})
@@ -347,31 +341,63 @@ class TombstoneSchema(Schema):
 
     note = fields.String(attribute="note")
 
-    removed_by = fields.Function(mask_removed_by)
+    # This information is masked into a string in UIRecordSchema
+    removed_by = fields.Raw(attribute="removed_by")
 
-    removal_date_l10n_medium = FormatEDTF(attribute="removal_date", format="medium")
+    removal_date_l10n_medium = FormatEDTF(
+        attribute="removal_date", format="medium", locale=get_locale
+    )
 
-    removal_date_l10n_long = FormatEDTF(attribute="removal_date", format="long")
+    removal_date_l10n_long = FormatEDTF(
+        attribute="removal_date", format="long", locale=get_locale
+    )
 
     citation_text = fields.String(attribute="citation_text")
 
     is_visible = fields.Boolean(attribute="is_visible")
 
+    deletion_policy = fields.Method("get_policy_description")
+
+    def get_policy_description(self, obj):
+        """Get deletion policy description."""
+        policy_id = obj.get("deletion_policy", {}).get("id", None)
+        return RDMRecordDeletionPolicy.get_policy_description(policy_id)
+
+
+def set_community_ui_permissions(community):
+    """Set the `ui.permissions` field of a community."""
+    can_include_directly = _community_permission_check(
+        "include_directly",
+        community=community,
+        identity=g.identity,
+    )
+    # use `ui` key to indicate that the extra information is injected only on
+    # UIJSONSerializer
+    community.setdefault("ui", {})["permissions"] = {
+        "can_include_directly": can_include_directly
+    }
+
 
 class UIRecordSchema(BaseObjectSchema):
     """Schema for dumping extra information for the UI."""
 
+    object_key = "ui"
+
     publication_date_l10n_medium = FormatEDTF(
-        attribute="metadata.publication_date", format="medium"
+        attribute="metadata.publication_date", format="medium", locale=get_locale
     )
 
     publication_date_l10n_long = FormatEDTF(
-        attribute="metadata.publication_date", format="long"
+        attribute="metadata.publication_date", format="long", locale=get_locale
     )
 
-    created_date_l10n_long = FormatDate(attribute="created", format="long")
+    created_date_l10n_long = FormatDate(
+        attribute="created", format="long", locale=get_locale
+    )
 
-    updated_date_l10n_long = FormatDate(attribute="updated", format="long")
+    updated_date_l10n_long = FormatDate(
+        attribute="updated", format="long", locale=get_locale
+    )
 
     resource_type = fields.Nested(
         VocabularyL10Schema, attribute="metadata.resource_type"
@@ -382,9 +408,7 @@ class UIRecordSchema(BaseObjectSchema):
     )
 
     # Custom fields
-    custom_fields = fields.Nested(
-        partial(CustomFieldsSchemaUI, fields_var="RDM_CUSTOM_FIELDS")
-    )
+    custom_fields = fields.Nested(lambda: CustomFieldsSchemaUI("RDM_CUSTOM_FIELDS"))
 
     publishing_information = fields.Function(compute_publishing_information)
 
@@ -392,9 +416,13 @@ class UIRecordSchema(BaseObjectSchema):
 
     access_status = AccessStatusField(attribute="access")
 
-    creators = fields.Function(partial(make_affiliation_index, "creators"))
+    creators = fields.Function(
+        lambda obj: make_affiliation_index(attr="creators", obj=obj)
+    )
 
-    contributors = fields.Function(partial(make_affiliation_index, "contributors"))
+    contributors = fields.Function(
+        lambda obj: make_affiliation_index(attr="contributors", obj=obj)
+    )
 
     languages = fields.List(
         fields.Nested(VocabularyL10Schema),
@@ -430,22 +458,36 @@ class UIRecordSchema(BaseObjectSchema):
 
     locations = fields.Nested(LocationSchema, attribute="metadata.locations")
 
+    @post_dump(pass_original=True)
+    def mask_removed_by(self, obj, orig, **kwargs):
+        """Mask information about who removed the record."""
+        if not (tombstone := obj.get("tombstone", None)):
+            return obj
+
+        masked = _("NA")
+        removed_by = tombstone.get("removed_by", {}).get("user", None)
+        orig_owner = orig["parent"]["access"]["owned_by"].get("user", None)
+
+        if removed_by == "system":
+            masked = _("System (automatic)")
+        elif removed_by == orig_owner:
+            masked = _("Owner")
+        elif removed_by is not None:
+            masked = _("Admin")
+
+        obj["tombstone"]["removed_by"] = masked
+        return obj
+
     @pre_dump
     def add_communities_permissions_and_roles(self, obj, **kwargs):
-        """Inject current user's permission to community receiver."""
-        receiver = (
-            obj.get("expanded", {}).get("parent", {}).get("review", {}).get("receiver")
-        )
-        if receiver:
-            can_include_directly = _community_permission_check(
-                "include_directly", community=receiver, identity=g.identity
-            )
+        """Inject current user's permission to community receiver and the parent default community."""
+        receiver = obj.get("expanded", {}).get("parent", {}).get("review", {}).get(
+            "receiver"
+        ) or obj.get("expanded", {}).get("review", {}).get("receiver")
 
-            # use `ui` key to indicate that the extra information is injected only on
-            # UIJSONSerializer
-            receiver.setdefault("ui", {})["permissions"] = {
-                "can_include_directly": can_include_directly
-            }
+        if receiver:
+            set_community_ui_permissions(receiver)
+
         return obj
 
     @post_dump

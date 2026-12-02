@@ -1,25 +1,27 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 import { Field } from "formik";
 import PropTypes from "prop-types";
-import React, { Component } from "react";
 import { Form, Popup } from "semantic-ui-react";
 
 /**
  * Button component to unreserve a PID.
  */
-export class UnreservePIDBtn extends Component {
-  render() {
-    const { disabled, handleDiscardPID, label, loading } = this.props;
-    return (
-      <Popup
-        content={label}
-        trigger={
+export function UnreservePIDBtn({
+  disabled = false,
+  handleDiscardPID,
+  label,
+  loading = false,
+}) {
+  return (
+    <Popup
+      content={label}
+      trigger={
+        <span>
           <Field>
             {({ form: formik }) => (
               <Form.Button
@@ -31,10 +33,10 @@ export class UnreservePIDBtn extends Component {
               />
             )}
           </Field>
-        }
-      />
-    );
-  }
+        </span>
+      }
+    />
+  );
 }
 
 UnreservePIDBtn.propTypes = {
@@ -42,9 +44,4 @@ UnreservePIDBtn.propTypes = {
   handleDiscardPID: PropTypes.func.isRequired,
   label: PropTypes.string.isRequired,
   loading: PropTypes.bool,
-};
-
-UnreservePIDBtn.defaultProps = {
-  disabled: false,
-  loading: false,
 };

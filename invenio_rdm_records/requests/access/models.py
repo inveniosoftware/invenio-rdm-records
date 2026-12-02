@@ -1,14 +1,11 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 TU Wien.
+# SPDX-FileCopyrightText: 2025-2026 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Database models related to access requests."""
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from secrets import token_urlsafe
 
 from invenio_db import db
@@ -24,7 +21,7 @@ class AccessRequestToken(db.Model):
     signify that somebody has requested access to a record via e-mail,
     but hasn't verified their e-mail yet.
     Once the e-mail address is verified to create the access request, this
-    the corresponding ``AccessRequestToken`` will be deleted, and a new
+    the corresponding `AccessRequestToken` will be deleted, and a new
     guest access request will be created with some of the token's information.
     """
 
@@ -37,11 +34,14 @@ class AccessRequestToken(db.Model):
     """Randomly generated token which will grant access to the request."""
 
     created = db.Column(
-        db.DateTime, nullable=False, default=datetime.utcnow, index=True
+        db.UTCDateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        index=True,
     )
     """Creation timestamp."""
 
-    expires_at = db.Column(db.DateTime, nullable=False)
+    expires_at = db.Column(db.UTCDateTime, nullable=False)
     """Expiration date."""
 
     email = db.Column(db.String(255), nullable=False)
@@ -84,7 +84,7 @@ class AccessRequestToken(db.Model):
     @property
     def is_expired(self):
         """Determine if link is expired."""
-        return datetime.utcnow() > self.expires_at
+        return datetime.now(timezone.utc) > self.expires_at
 
     @classmethod
     def get_by_token(cls, token):
@@ -104,17 +104,18 @@ class AccessRequestToken(db.Model):
     ):
         """Create a new request access token.
 
-        The ``expires_at`` value will take precedence over the ``shelf_life``.
+        The `expires_at` value will take precedence over the `shelf_life`.
 
-        :param email: The email address for which the request is made.
-        :param full_name: The full name of the requester.
-        :param message: The message attached to the request.
-        :param record_pid: The PID value for the record that is subject to the request.
-        :param shelf_life: The ``timedelta`` for how long the token will live for.
-        :param expires_at: The expiration date of the access request token.
+        Args:
+            email: The email address for which the request is made.
+            full_name: The full name of the requester.
+            message: The message attached to the request.
+            record_pid: The PID value for the record that is subject to the request.
+            shelf_life: The `timedelta` for how long the token will live for.
+            expires_at: The expiration date of the access request token.
         """
         if shelf_life and not expires_at:
-            expires_at = datetime.utcnow() + shelf_life
+            expires_at = datetime.now(timezone.utc) + shelf_life
 
         is_date = isinstance(expires_at, date)
         is_datetime = isinstance(expires_at, datetime)

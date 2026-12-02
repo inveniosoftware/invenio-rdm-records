@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 CERN.
+# SPDX-License-Identifier: MIT
 """Record 'verified' system field."""
 
 from invenio_access.permissions import system_user_id
@@ -18,7 +14,7 @@ class IsVerifiedField(CalculatedField):
         super().__init__(key=key, use_cache=False)
 
     def calculate(self, record):
-        """Calculate the ``is_verified`` property of the record."""
+        """Calculate the `is_verified` property of the record."""
         owner = record.access.owner.resolve()
         if not owner:
             # `null` or deleted user

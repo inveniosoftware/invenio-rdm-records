@@ -1,10 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 TU Wien.
-# Copyright (C) 2025 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 TU Wien.
+# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """System field for managing the record deletion status."""
 
@@ -65,7 +61,7 @@ class RecordDeletionStatus:
         """Check if self and other are equal.
 
         This allows checking against other instances of the same type, strings,
-        and ``RecordDeletionStatusEnum`` values.
+        and `RecordDeletionStatusEnum` values.
         """
         if isinstance(other, type(self)):
             return self.status == other.status

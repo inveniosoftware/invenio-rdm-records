@@ -1,11 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2019-2022 CERN.
-# Copyright (C) 2019-2022 Northwestern University.
-# Copyright (C) 2023 California Institute of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2019-2022 CERN.
+# SPDX-FileCopyrightText: 2019-2022 Northwestern University.
+# SPDX-FileCopyrightText: 2023 California Institute of Technology.
+# SPDX-License-Identifier: MIT
 
 """Command-line tools for demo module."""
 
@@ -296,7 +292,7 @@ def add_to_fixture(fixture):
     name (e.g. contributorsroles).
 
     Example:
-    pipenv run invenio rdm-records add-to-fixture contributorsroles
+    uv run invenio rdm-records add-to-fixture contributorsroles
     """
     click.secho("Adding or updating entries to fixtures...", fg="green")
 

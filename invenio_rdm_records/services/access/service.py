@@ -1,21 +1,19 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020-2021 Northwestern University.
-# Copyright (C) 2021 TU Wien.
-# Copyright (C) 2023 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2026 CERN.
+# SPDX-FileCopyrightText: 2020-2021 Northwestern University.
+# SPDX-FileCopyrightText: 2021-2026 TU Wien.
+# SPDX-FileCopyrightText: 2023-2025 Graz University of Technology.
+# SPDX-FileCopyrightText: 2026 KTH Royal Institute of Technology.
+# SPDX-License-Identifier: MIT
 
 """RDM record access settings service."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import arrow
 from flask import current_app
 from flask_login import current_user
 from invenio_access.permissions import authenticated_user, system_identity
+from invenio_audit_logs.services.uow import AuditLogOp
 from invenio_base import invenio_url_for
 from invenio_drafts_resources.services.records import RecordService
 from invenio_drafts_resources.services.records.uow import ParentRecordCommitOp
@@ -30,6 +28,14 @@ from invenio_users_resources.proxies import current_user_resources
 from marshmallow.exceptions import ValidationError
 from sqlalchemy.orm.exc import NoResultFound
 
+from invenio_rdm_records.auditlog.actions import (
+    RDMDraftAccessSettingsAuditLog,
+    RDMDraftGrantAuditLog,
+    RDMDraftSecretLinkAuditLog,
+    RDMRecordAccessSettingsAuditLog,
+    RDMRecordGrantAuditLog,
+    RDMRecordSecretLinkAuditLog,
+)
 from invenio_rdm_records.notifications.builders import (
     GrantUserAccessNotificationBuilder,
     GuestAccessRequestTokenCreateNotificationBuilder,
@@ -46,6 +52,23 @@ class RecordAccessService(RecordService):
     """RDM Secret Link service."""
 
     group_subject_type = "role"
+
+    def __init__(self, config):
+        """Constructor."""
+        super().__init__(config)
+        self._schema_secret_link = ServiceSchemaWrapper(
+            self, schema=self.config.schema_secret_link
+        )
+        self._schema_grant = ServiceSchemaWrapper(self, schema=self.config.schema_grant)
+        self._schema_grants = ServiceSchemaWrapper(
+            self, schema=self.config.schema_grants
+        )
+        self._schema_request_access = ServiceSchemaWrapper(
+            self, schema=self.config.schema_request_access
+        )
+        self._schema_access_settings = ServiceSchemaWrapper(
+            self, schema=self.config.schema_access_settings
+        )
 
     def link_result_item(self, *args, **kwargs):
         """Create a new instance of the resource unit."""
@@ -76,27 +99,27 @@ class RecordAccessService(RecordService):
     @property
     def schema_secret_link(self):
         """Schema for secret links."""
-        return ServiceSchemaWrapper(self, schema=self.config.schema_secret_link)
+        return self._schema_secret_link
 
     @property
     def schema_grant(self):
         """Schema for secret links."""
-        return ServiceSchemaWrapper(self, schema=self.config.schema_grant)
+        return self._schema_grant
 
     @property
     def schema_grants(self):
         """Schema for grants."""
-        return ServiceSchemaWrapper(self, schema=self.config.schema_grants)
+        return self._schema_grants
 
     @property
     def schema_request_access(self):
         """Schema for secret links."""
-        return ServiceSchemaWrapper(self, schema=self.config.schema_request_access)
+        return self._schema_request_access
 
     @property
     def schema_access_settings(self):
         """Schema for record parent."""
-        return ServiceSchemaWrapper(self, schema=self.config.schema_access_settings)
+        return self._schema_access_settings
 
     @property
     def expandable_fields(self):
@@ -109,11 +132,11 @@ class RecordAccessService(RecordService):
     # Update parent request on access changes
     #
 
-    def _update_parent_request(self, parent, uow):
-        """Update the parent record request."""
-        if parent.review:
-            request = parent.review.get_object()
-            uow.register(RecordCommitOp(request, indexer=self.indexer))
+    def _update_record_request(self, record, uow):
+        """Update the review request on the record or its parent."""
+        request = record.get_review()
+        if request is not None:
+            uow.register(RecordCommitOp(request.get_object(), indexer=self.indexer))
 
     #
     # Secret links
@@ -124,18 +147,29 @@ class RecordAccessService(RecordService):
     ):
         """Validate the given expiration date.
 
-        If a ``secret_link`` is specified, the validity of setting its
-        expiration date to ``expires_at`` will be checked additionally.
-        The ``is_specified`` flag hints at if the value of ``expires_at``
+        If a `secret_link` is specified, the validity of setting its
+        expiration date to `expires_at` will be checked additionally.
+        The `is_specified` flag hints at if the value of `expires_at`
         was set in the given data, or if it was omitted (which makes a
         difference in patch operations).
         """
+        if current_app.config["RDM_RECORDS_REQUIRE_SECRET_LINKS_EXPIRATION"]:
+            # Partial updates retain the existing expiration when omitted.
+            effective_expires_at = (
+                expires_at
+                if is_specified or secret_link is None
+                else secret_link.expires_at
+            )
+            if not effective_expires_at:
+                raise ValidationError(
+                    message=_("Expiration date is required"),
+                    field_name="expires_at",
+                )
+
         if expires_at and is_specified:
             # if the expiration date was specified, check if it's in the future
-            expires_at = arrow.get(expires_at).to("utc").datetime
-            expires_at = expires_at.replace(tzinfo=None)
-
-            if expires_at < datetime.utcnow():
+            expires_at = arrow.get(expires_at, tzinfo=timezone.utc).datetime
+            if expires_at < datetime.now(timezone.utc):
                 raise ValidationError(
                     message=_("Expiration date must be set to the future"),
                     field_name="expires_at",
@@ -151,6 +185,7 @@ class RecordAccessService(RecordService):
             introduces_expiration = (
                 is_specified and not expires_at and secret_link.expires_at
             )
+
             extends_existing_expiration = (
                 expires_at
                 and secret_link.expires_at
@@ -169,7 +204,7 @@ class RecordAccessService(RecordService):
                     field_name="expires_at",
                 )
 
-            elif expires_at and expires_at < datetime.utcnow():
+            elif expires_at and expires_at < datetime.now(timezone.utc):
                 raise ValidationError(
                     message=_("Expiration date must be set to the future"),
                     field_name="expires_at",
@@ -212,8 +247,24 @@ class RecordAccessService(RecordService):
             )
 
         uow.register(ParentRecordCommitOp(parent, indexer_context=dict(service=self)))
-        self._update_parent_request(parent, uow)
+        self._update_record_request(record, uow)
 
+        audit_log_builder = (
+            RDMRecordSecretLinkAuditLog
+            if isinstance(record, self.record_cls)
+            else RDMDraftSecretLinkAuditLog
+        )
+        uow.register(
+            AuditLogOp(
+                audit_log_builder.build(
+                    identity,
+                    parent.pid.pid_value,
+                    before={},
+                    after=link.to_dict(),
+                    triggered_by=record,
+                )
+            )
+        )
         return self.link_result_item(
             self,
             identity,
@@ -293,6 +344,7 @@ class RecordAccessService(RecordService):
 
         link_idx = link_ids.index(link_id)
         link = parent.access.links[link_idx].resolve()
+        old_link = link.to_dict()
 
         # Validation
         data, __ = self.schema_secret_link.load(
@@ -313,8 +365,24 @@ class RecordAccessService(RecordService):
         link.description = data.get("description", link.description)
 
         uow.register(ParentRecordCommitOp(parent, indexer_context=dict(service=self)))
-        self._update_parent_request(parent, uow)
+        self._update_record_request(record, uow)
 
+        audit_log_builder = (
+            RDMRecordSecretLinkAuditLog
+            if isinstance(record, self.record_cls)
+            else RDMDraftSecretLinkAuditLog
+        )
+        uow.register(
+            AuditLogOp(
+                audit_log_builder.build(
+                    identity,
+                    parent.pid.pid_value,
+                    before=old_link,
+                    after=link.to_dict(),
+                    triggered_by=record,
+                )
+            )
+        )
         return self.link_result_item(
             self,
             identity,
@@ -343,8 +411,24 @@ class RecordAccessService(RecordService):
         link.revoke()
 
         uow.register(ParentRecordCommitOp(parent, indexer_context=dict(service=self)))
-        self._update_parent_request(parent, uow)
+        self._update_record_request(record, uow)
 
+        audit_log_builder = (
+            RDMRecordSecretLinkAuditLog
+            if isinstance(record, self.record_cls)
+            else RDMDraftSecretLinkAuditLog
+        )
+        uow.register(
+            AuditLogOp(
+                audit_log_builder.build(
+                    identity,
+                    parent.pid.pid_value,
+                    before=link.to_dict(),
+                    after={},
+                    triggered_by=record,
+                )
+            )
+        )
         return True
 
     #
@@ -437,8 +521,24 @@ class RecordAccessService(RecordService):
             new_grants.append(new_grant)
 
         uow.register(ParentRecordCommitOp(parent, indexer_context=dict(service=self)))
-        self._update_parent_request(parent, uow)
+        self._update_record_request(record, uow)
 
+        audit_log_builder = (
+            RDMRecordGrantAuditLog
+            if isinstance(record, self.record_cls)
+            else RDMDraftGrantAuditLog
+        )
+        uow.register(
+            AuditLogOp(
+                audit_log_builder.build(
+                    identity,
+                    parent.pid.pid_value,
+                    before=[],
+                    after=[g.to_dict() for g in new_grants],
+                    triggered_by=record,
+                )
+            )
+        )
         return self.grants_result_list(
             self,
             identity,
@@ -532,8 +632,24 @@ class RecordAccessService(RecordService):
         parent.access.grants[grant_id] = new_grant
 
         uow.register(ParentRecordCommitOp(parent, indexer_context=dict(service=self)))
-        self._update_parent_request(parent, uow)
+        self._update_record_request(record, uow)
 
+        audit_log_builder = (
+            RDMRecordGrantAuditLog
+            if isinstance(record, self.record_cls)
+            else RDMDraftGrantAuditLog
+        )
+        uow.register(
+            AuditLogOp(
+                audit_log_builder.build(
+                    identity,
+                    parent.pid.pid_value,
+                    before=[old_grant.to_dict()],
+                    after=[new_grant.to_dict()],
+                    triggered_by=record,
+                )
+            )
+        )
         return self.grant_result_item(
             self,
             identity,
@@ -588,11 +704,27 @@ class RecordAccessService(RecordService):
             raise PermissionDeniedError()
 
         # Deletion
-        parent.access.grants.pop(grant_id)
+        deleted_grant = parent.access.grants.pop(grant_id)
 
         uow.register(ParentRecordCommitOp(parent, indexer_context=dict(service=self)))
-        self._update_parent_request(parent, uow)
+        self._update_record_request(record, uow)
 
+        audit_log_builder = (
+            RDMRecordGrantAuditLog
+            if isinstance(record, self.record_cls)
+            else RDMDraftGrantAuditLog
+        )
+        uow.register(
+            AuditLogOp(
+                audit_log_builder.build(
+                    identity,
+                    parent.pid.pid_value,
+                    before=[deleted_grant.to_dict()],
+                    after=[],
+                    triggered_by=record,
+                )
+            )
+        )
         return True
 
     def _exists(self, created_by, record_id, request_type):
@@ -711,7 +843,7 @@ class RecordAccessService(RecordService):
         record = self.record_cls.pid.resolve(id_)
         if current_app.config.get("MAIL_SUPPRESS_SEND", False):
             # TODO should be handled globally, not here, maybe EmailOp?
-            current_app.logger.warn(
+            current_app.logger.warning(
                 "Cannot proceed with guest based access request - "
                 "email sending has been disabled!"
             )
@@ -836,9 +968,27 @@ class RecordAccessService(RecordService):
         )
 
         # Update
+        old_settings = parent.access.settings.dump()
         setattr(parent.access, "settings", data)
 
         uow.register(ParentRecordCommitOp(parent, indexer_context=dict(service=self)))
+
+        audit_log_builder = (
+            RDMRecordAccessSettingsAuditLog
+            if isinstance(record, self.record_cls)
+            else RDMDraftAccessSettingsAuditLog
+        )
+        uow.register(
+            AuditLogOp(
+                audit_log_builder.build(
+                    identity,
+                    parent.pid.pid_value,
+                    before=old_settings,
+                    after=parent.access.settings.dump(),
+                    triggered_by=record,
+                )
+            )
+        )
 
         return self.result_item(
             self,
@@ -954,8 +1104,24 @@ class RecordAccessService(RecordService):
         parent.access.grants[grant_index] = new_grant
 
         uow.register(ParentRecordCommitOp(parent, indexer_context=dict(service=self)))
-        self._update_parent_request(parent, uow)
+        self._update_record_request(record, uow)
 
+        audit_log_builder = (
+            RDMRecordGrantAuditLog
+            if isinstance(record, self.record_cls)
+            else RDMDraftGrantAuditLog
+        )
+        uow.register(
+            AuditLogOp(
+                audit_log_builder.build(
+                    identity,
+                    parent.pid.pid_value,
+                    before=[old_grant.to_dict()],
+                    after=[new_grant.to_dict()],
+                    triggered_by=record,
+                )
+            )
+        )
         return self.grant_result_item(
             self,
             identity,
@@ -985,6 +1151,22 @@ class RecordAccessService(RecordService):
             raise LookupError(subject_id)
 
         uow.register(ParentRecordCommitOp(parent, indexer_context=dict(service=self)))
-        self._update_parent_request(parent, uow)
+        self._update_record_request(record, uow)
 
+        audit_log_builder = (
+            RDMRecordGrantAuditLog
+            if isinstance(record, self.record_cls)
+            else RDMDraftGrantAuditLog
+        )
+        uow.register(
+            AuditLogOp(
+                audit_log_builder.build(
+                    identity,
+                    parent.pid.pid_value,
+                    before=[result.to_dict()],
+                    after=[],
+                    triggered_by=record,
+                )
+            )
+        )
         return True

@@ -3,70 +3,104 @@
     en: Duplicate of another record
     sv: Duplikat av en annan post
     de: Duplikat eines anderen Eintrags
+    es: Duplicado de otro registro
     cs: Duplikát jiného záznamu
+    ar: نظير لتسجيلة أخرى
+  tags:
+    - "deletion-request"
 - id: retracted
   title:
     en: Retraction/Withdrawal of a record
     sv: Återkallande/tillbakadragande av en post
     de: Widerruf eines Eintrags
+    es: Retractación/Retiro de un registro
     cs: Stáhnutí záznamu
+    ar: سحب/إلغاء تسجيلة
+  tags:
+    - "deletion-request"
 - id: replaced
   title:
     en: Substitution
     sv: Ersättning
     de: Ersetzung
+    es: Sustitución
     cs: Nahrazení záznamu
+    ar: استبدال
 - id: spam
   title:
     en: Spam
     sv: Spam
     de: Spam
+    es: Spam
     cs: Spam
+    ar: سبام/سخام
 - id: test-record
   title:
     en: Test upload of a record
     sv: Test-uppladdning av en post
     de: Test-Upload eines Eintrags
+    es: Carga de prueba de un registro
     cs: Testovací nahrání záznamu
+    ar: إختبار تحميل تسجيلة
+  tags:
+    - "deletion-request"
 - id: copyright
   title:
     en: Copyright infringement
     sv: Upphovsrättsintrång
     de: Urheberrechtsverletzung
+    es: Infracción de derechos de autor
     cs: Porušení autorských práv
+    ar: انتهاك حقوق النشر
+  tags:
+    - "deletion-request"
 - id: personal-data
   title:
     en: Personal data issue
     sv: Problem med personuppgifter
     de: Problem mit personenbezogenen Daten
+    es: Problema con datos personales
     cs: Problém s osobními údaji
+    ar: مشكلة البيانات الشخصية
+  tags:
+    - "deletion-request"
 - id: take-down-request
   title:
     en: Take-down request
     sv: Nedtagningsbegäran
     de: Deaktivierungsanfrage
+    es: Solicitud de eliminación
     cs: Žádost o stažení
+    ar: طلب إزالة المحتوى
 - id: disputed-authorship
   title:
     en: Disputed authorship
     sv: Omtvistat författarskap
     de: Umstrittene Urheberschaft
+    es: Autoría disputada
     cs: Sporné autorství
+    ar: مؤلّف محل نزاع
 - id: misconduct
   title:
     en: Misconduct
     sv: Misskötsamhet
     de: Fehlverhalten
+    es: Mala conducta
     cs: Nedovolené jednání
+    ar: سوء السلوك
 - id: fraud
   title:
     en: Fraud
     sv: Bedrägeri
     de: Betrug
+    es: Fraude
     cs: Podvod
+    ar: غش
 - id: out-of-scope
   title:
     en: Content out of scope for repository
     sv: Innehåll som ligger utanför repositoriets område
     de: Inhalt außerhalb des Rahmens des Repositoriums
+    es: Contenido fuera del alcance del repositorio
     cs: Obsah mimo rozsah určení repozitáře
+    ar: محتوى لا يتطابق مع مجال المستودع

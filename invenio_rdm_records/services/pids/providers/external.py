@@ -1,11 +1,8 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021 CERN.
-# Copyright (C) 2023 Northwestern University.
-# Copyright (C) 2023-2024 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021 CERN.
+# SPDX-FileCopyrightText: 2023 Northwestern University.
+# SPDX-FileCopyrightText: 2023-2024 Graz University of Technology.
+# SPDX-FileCopyrightText: 2026 KTH Royal Institute of Technology.
+# SPDX-License-Identifier: MIT
 
 """PID Base Provider."""
 
@@ -26,24 +23,31 @@ class BlockedPrefixes:
 
     @property
     def prefixes(self):
-        """Get list of blocked prefixes."""
+        """Get list of blocked prefixes. Can be string, list or dict in config.
+
+        Do not include empty strings.
+        """
         _prefixes = []
         for name in self._config_names:
             val = current_app.config[name]
             if isinstance(val, str):
                 _prefixes += [val]
+            elif isinstance(val, dict):
+                _prefixes += list(val.values())
             else:
                 _prefixes += val
-        return _prefixes + self._prefixes
+        return [prefix for prefix in _prefixes + self._prefixes if prefix]
 
     def __call__(self, record, identifier, provider, errors):
-        """Validator call."""
+        """Validator call. Validate the identifier as non-empty and against the blocked prefixes."""
         for p in self.prefixes:
-            if identifier.startswith(p):
+            if p and identifier.startswith(p):
                 errors.append(
                     _(
-                        "The prefix '{prefix}' is managed by {sitename}. Please supply an external DOI or select 'No' to have a DOI generated for you."
-                    ).format(prefix=p, sitename=current_app.config["THEME_SITENAME"])
+                        "The prefix '%(prefix)s' is managed by %(sitename)s. Please supply an external DOI or select 'No' to have a DOI generated for you.",
+                        prefix=p,
+                        sitename=current_app.config["THEME_SITENAME"],
+                    )
                 )
                 # Bail early
                 return
@@ -71,10 +75,11 @@ class ExternalPIDProvider(PIDProvider):
     def validate(self, record, identifier=None, provider=None, client=None, **kwargs):
         """Validate the pid attributes and record.
 
-        :returns: A tuple (success, errors). `success` is a bool that specifies
-                  if the validation was successful. `errors` is a list of
-                  error dicts of the form:
-                  `{"field": <field>, "messages: ["<msgA1>", ...]}`.
+        Returns:
+            A tuple (success, errors). `success` is a bool that specifies
+            if the validation was successful. `errors` is a list of
+            error dicts of the form:
+            `{"field": <field>, "messages: ["<msgA1>", ...]}`.
         """
         if client:
             current_app.logger.error(
@@ -88,7 +93,7 @@ class ExternalPIDProvider(PIDProvider):
         if not identifier:
             self._insert_pid_type_error_msg(
                 errors,
-                _("Missing {scheme} for required field.").format(scheme=self.label),
+                _("Missing %(scheme)s for required field.", scheme=self.label),
             )
 
         for v in self._validators:

@@ -1,12 +1,8 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021 Graz University of Technology.
-# Copyright (C) 2021-2024 CERN.
-# Copyright (C) 2021 TU Wien.
-# Copyright (C) 2024 CESNET.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021 Graz University of Technology.
+# SPDX-FileCopyrightText: 2021-2024 CERN.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2024 CESNET.
+# SPDX-License-Identifier: MIT
 
 """Invenio-RDM-Records Permissions Generators."""
 
@@ -15,6 +11,7 @@ from collections import namedtuple
 from functools import partial, reduce
 from itertools import chain
 
+from flask import current_app
 from flask_principal import UserNeed
 from invenio_communities.generators import CommunityRoleNeed, CommunityRoles
 from invenio_communities.proxies import current_roles
@@ -57,7 +54,7 @@ class IfRestricted(ConditionalGenerator):
         """Check if the record is restricted."""
         if record is None:
             # TODO - when permissions on links are checked, the record is not
-            # passes properly, causing below ``record.access`` to fail.
+            # passes properly, causing below `record.access` to fail.
             return False
         is_restricted = getattr(record.access.protection, self.field, "restricted")
         return is_restricted == "restricted"
@@ -274,17 +271,42 @@ class SubmissionReviewer(Generator):
 
     def needs(self, record=None, **kwargs):
         """Set of Needs granting permission."""
-        if record is None or record.parent.review is None:
+        request = record.get_review()
+        if record is None or request is None:
             return []
 
         # we only expect submission review requests here
         # and as such, we expect the receiver to be a community
         # and the topic to be a record
-        request = record.parent.review
         receiver = request.receiver
         if receiver is not None:
             return receiver.get_needs(ctx=request.type.needs_context)
+
         return []
+
+
+class RequestReviewers(Generator):
+    """Roles for request's reviewers."""
+
+    def _reviewers_enabled(self):
+        """Check if reviewers are enabled."""
+        return current_app.config.get("REQUESTS_REVIEWERS_ENABLED", False)
+
+    def needs(self, record=None, **kwargs):
+        """Set of Needs granting permission."""
+        if not self._reviewers_enabled():
+            return []
+
+        request = record.get_review()
+        if record is None or request is None:
+            return []
+
+        _needs = []
+        reviewers = request.reviewers
+        if reviewers is not None:
+            for reviewer in reviewers:
+                _needs.extend(reviewer.get_needs(ctx=request.type.needs_context))
+        return _needs
 
 
 class CommunityInclusionReviewers(Generator):
@@ -381,10 +403,10 @@ class IfRequestType(ConditionalGenerator):
 
 
 class GuestAccessRequestToken(Generator):
-    """Require a ``AccessRequestTokenNeed(request['payload']['token'])``."""
+    """Require a `AccessRequestTokenNeed(request['payload']['token'])`."""
 
     def needs(self, request=None, **kwargs):
-        """Require a ``AccessRequestTokenNeed(request['payload']['token'])``."""
+        """Require a `AccessRequestTokenNeed(request['payload']['token'])`."""
         if request is not None:
             return [AccessRequestTokenNeed(request["payload"]["token"])]
 

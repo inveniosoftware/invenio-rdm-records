@@ -1,9 +1,8 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 import _isEmpty from "lodash/isEmpty";
 import {
@@ -15,6 +14,7 @@ import {
   DRAFT_FETCHED,
   DRAFT_HAS_VALIDATION_ERRORS,
   DRAFT_PREVIEW_FAILED,
+  DRAFT_PREVIEW_FAILED_WITH_VALIDATION_ERRORS,
   DRAFT_PREVIEW_STARTED,
   DRAFT_PUBLISH_FAILED,
   DRAFT_PUBLISH_FAILED_WITH_VALIDATION_ERRORS,
@@ -35,6 +35,7 @@ import {
 export class DepositStatus {
   static DRAFT = "draft";
   static NEW_VERSION_DRAFT = "new_version_draft";
+  static NEW_VERSION_DRAFT_WITH_REVIEW = "new_version_draft_with_review";
   static DRAFT_WITH_REVIEW = "draft_with_review";
   static IN_REVIEW = "in_review";
   static DECLINED = "declined";
@@ -57,7 +58,6 @@ export class DepositStatus {
   static disallowsSubmitForReviewStates = [
     DepositStatus.PUBLISHED,
     DepositStatus.IN_REVIEW,
-    DepositStatus.NEW_VERSION_DRAFT,
   ];
 }
 
@@ -65,11 +65,20 @@ function hasStatus(record, statuses = []) {
   return statuses.includes(record.status);
 }
 
+// Returns true if the current record version is published, or if this is not the first version record
+// within its parent.
+// This essentially corresponds to whether the parent record has been published.
+function isParentAlreadyPublished(record) {
+  return hasStatus(record, [DepositStatus.PUBLISHED]) || record.versions?.index > 1;
+}
+
 function getSelectedCommunityMetadata(record, selectedCommunity) {
   switch (selectedCommunity) {
     case undefined: {
       // when `undefined`, retrieve the community from the record, if previously selected
-      const reviewCommunityId = record.parent?.review?.receiver?.community;
+      const reviewCommunityId =
+        record.parent?.review?.receiver?.community ??
+        record.review?.receiver?.community;
       const defaultCommunityId = record.parent?.communities?.default;
       const hasCommunity = reviewCommunityId || defaultCommunityId;
       if (!hasCommunity) {
@@ -77,13 +86,8 @@ function getSelectedCommunityMetadata(record, selectedCommunity) {
         return undefined;
       }
 
-      const alreadyPublished = hasStatus(record, [
-        DepositStatus.PUBLISHED,
-        DepositStatus.NEW_VERSION_DRAFT,
-      ]);
-
       // record should be expanded
-      return alreadyPublished
+      return isParentAlreadyPublished(record)
         ? record.expanded.parent.communities.default
         : record.expanded.parent.review.receiver;
     }
@@ -111,10 +115,15 @@ function getSelectedCommunityMetadata(record, selectedCommunity) {
  *     - user has deselected a community
  *     - the draft status is one of `DepositStatus.allowsReviewDeletionStates`
  * - `actions.communityStateMustBeChecked`: true if one of the `shouldUpdateReview` or `shouldDeleteReview` is true
- * - `ui.showSubmitForReviewButton`: true if all of the following are true:
- *     - user has selected a community
- *     - the associated review for the selected community is not declined/expired
- *     - the record is not published
+ * - `ui.showSubmitForReviewButton`:
+ *     - true if all of the following are true:
+ *         - user has selected a community
+ *         - the associated review for the selected community is not declined/expired
+ *         - the record is not published
+ *     - OR true if all of the following are true:
+ *         - parent record belongs to a community
+ *         - record is a new version draft
+ *         - user does not have permission to skip community review for a new record version
  * - `ui.showDirectPublishButton`: true if all of the following are true:
  *     - user has selected a community
  *     - user can direct publish to a community
@@ -156,7 +165,10 @@ export function computeDepositState(record, selectedCommunity = undefined) {
   const _selectedCommunity = getSelectedCommunityMetadata(record, selectedCommunity);
   const communityIsSelected = !_isEmpty(_selectedCommunity);
 
-  const draftReview = record?.parent?.review;
+  const parentAlreadyPublished = isParentAlreadyPublished(record);
+  // If the parent is already published, the review can only be on the record itself (for new-version reviews).
+  // Otherwise, the review must be on the parent.
+  const draftReview = parentAlreadyPublished ? record?.review : record?.parent?.review;
 
   // check if the selected community has a request created
   const isReviewForSelectedCommunityCreated =
@@ -180,25 +192,28 @@ export function computeDepositState(record, selectedCommunity = undefined) {
   const _showDirectPublishButton =
     communityIsSelected &&
     !hasStatus(record, [DepositStatus.PUBLISHED, DepositStatus.NEW_VERSION_DRAFT]) &&
-    _selectedCommunity.ui.permissions.can_include_directly;
+    _selectedCommunity.ui?.permissions.can_include_directly;
 
   // show submit for review button conditions extracted to be reused
   const _showSubmitReviewButton =
     communityIsSelected &&
-    !isReviewForSelectedCommunityDeclinedOrExpired &&
+    (!isReviewForSelectedCommunityDeclinedOrExpired || parentAlreadyPublished) &&
     !hasStatus(record, [DepositStatus.PUBLISHED, DepositStatus.NEW_VERSION_DRAFT]);
 
   // show community selection button conditions extracted to be reused
-  const _showCommunitySelectionButton = !hasStatus(record, [
-    DepositStatus.PUBLISHED,
-    DepositStatus.NEW_VERSION_DRAFT,
-  ]);
+  const _showCommunitySelectionButton =
+    !hasStatus(record, [
+      DepositStatus.PUBLISHED,
+      DepositStatus.NEW_VERSION_DRAFT,
+      DepositStatus.NEW_VERSION_DRAFT_WITH_REVIEW,
+    ]) && !(isReviewForSelectedCommunityDeclinedOrExpired && parentAlreadyPublished);
 
   const shouldUpdateReview =
     communityIsSelected &&
     depositStatusAllowsReviewUpdate &&
     !isReviewForSelectedCommunityCreated &&
-    !isReviewForSelectedCommunityDeclinedOrExpired;
+    !isReviewForSelectedCommunityDeclinedOrExpired &&
+    !parentAlreadyPublished;
 
   const shouldDeleteReview = !communityIsSelected && depositStatusAllowsReviewDeletion;
 
@@ -214,8 +229,14 @@ export function computeDepositState(record, selectedCommunity = undefined) {
       showSubmitForReviewButton: _showSubmitReviewButton,
       showDirectPublishButton: _showDirectPublishButton,
       disableSubmitForReviewButton:
-        _showSubmitReviewButton && depositStatusDisallowsSubmitForReview,
-      showChangeCommunityButton: isReviewForSelectedCommunityDeclinedOrExpired,
+        _showSubmitReviewButton &&
+        (depositStatusDisallowsSubmitForReview ||
+          isReviewForSelectedCommunityDeclinedOrExpired),
+      // Can only change the community if the parent record isn't already published.
+      showChangeCommunityButton:
+        isReviewForSelectedCommunityDeclinedOrExpired && record.versions.index === 1,
+      requireDeletionForDeclinedDraft:
+        isReviewForSelectedCommunityDeclinedOrExpired && record.versions.index !== 1,
       showCommunitySelectionButton: _showCommunitySelectionButton,
       showCommunityHeader: !isRecordPublishedWithoutOrUnresolvedCommunity,
       disableCommunitySelectionButton: _disableCommunitySelectionButton,
@@ -287,6 +308,7 @@ const depositReducer = (state = {}, action) => {
         actionStateExtra: {},
       };
     case DRAFT_HAS_VALIDATION_ERRORS:
+    case DRAFT_PREVIEW_FAILED_WITH_VALIDATION_ERRORS:
     case DRAFT_PUBLISH_FAILED_WITH_VALIDATION_ERRORS:
     case DRAFT_SUBMIT_REVIEW_FAILED_WITH_VALIDATION_ERRORS:
       return {

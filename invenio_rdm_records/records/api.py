@@ -1,10 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2021-2023 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2024 CERN.
+# SPDX-FileCopyrightText: 2021-2026 TU Wien.
+# SPDX-License-Identifier: MIT
 
 """RDM Record and Draft API."""
 
@@ -18,7 +14,6 @@ from invenio_drafts_resources.services.records.components.media_files import (
     MediaFilesAttrConfig,
 )
 from invenio_pidstore.models import PIDStatus
-from invenio_records.dumpers import SearchDumper
 from invenio_records.dumpers.relations import RelationDumperExt
 from invenio_records.systemfields import ConstantField, DictField, ModelField
 from invenio_records.systemfields.relations import MultiRelationsField
@@ -45,6 +40,7 @@ from invenio_vocabularies.records.systemfields.relations import CustomFieldsRela
 from invenio_rdm_records.records.systemfields.deletion_status import (
     RecordDeletionStatusEnum,
 )
+from invenio_rdm_records.services.errors import ReviewStateError
 
 from . import models
 from .dumpers import (
@@ -52,6 +48,7 @@ from .dumpers import (
     EDTFDumperExt,
     EDTFListDumperExt,
     GrantTokensDumperExt,
+    SearchDumper,
     StatisticsDumperExt,
     SubjectHierarchyDumperExt,
 )
@@ -93,6 +90,10 @@ class RDMParent(ParentRecordBase):
         Request,
         keys=["type", "receiver", "status"],
     )
+    """
+    This is only used for the review of the first version of a record being submitted to its default community.
+    If subsequent versions of the record undergo a review, that is stored directly on `record.review`.
+    """
 
     communities = CommunitiesField(models.RDMParentCommunity)
 
@@ -158,7 +159,6 @@ class CommonFieldsMixin:
                 "acronym",
                 "program",
                 "subjects",
-                "organizations",
             ],
             pid_field=Award.pid,
             cache_key="awards",
@@ -285,6 +285,34 @@ class CommonFieldsMixin:
     #: Custom fields system field.
     custom_fields = DictField(clear_none=True, create_if_missing=True)
 
+    review = RelatedRecord(
+        Request,
+        keys=["type", "receiver", "status"],
+    )
+    """
+    If this record/draft is the new version of an already-published record, the corresponding community submission
+    request for the default community is stored in this field.
+    """
+
+    def get_review(self):
+        """
+        Returns the review on the parent, or on the draft/record if it doesn't exist.
+
+        We store the review on the parent record for new unpublished records, and on the record for new versions of
+        already published records.
+
+        If the review does not exist on the parent or the record, None is returned.
+        """
+        parent_review = self.parent.review
+        own_review = self.review
+
+        if parent_review is not None and own_review is not None:
+            raise ReviewStateError(
+                "A record shouldn't have a review on both its parent and itself."
+            )
+
+        return parent_review if parent_review is not None else own_review
+
 
 #
 # Draft API
@@ -321,10 +349,11 @@ def get_files_quota(record=None):
     Note: The files manager initialization runs before any service components
           (including the access component which initializes the ownership info)
           causing the quota to not be picked up correctly here for new drafts.
-          To remedy that, it is run as part of the ``RDMDraftFilesComponent.create()``
+          To remedy that, it is run as part of the `RDMDraftFilesComponent.create()`
           as well.
 
-    :returns: dict i.e {quota_size, max_file_size}: dict is passed to the
+    Returns:
+        dict i.e {quota_size, max_file_size}: dict is passed to the
         Bucket.create(...) method.
     """
     if record is not None:
@@ -381,7 +410,9 @@ def get_media_files_quota(record=None):
     """Called by the file manager in create_bucket() during record.post_create.
 
     The quota is configured using config variables.
-        :returns: dict i.e {quota_size, max_file_size}: dict is passed to the
+
+    Returns:
+        dict i.e {quota_size, max_file_size}: dict is passed to the
         Bucket.create(...) method.
     """
     return dict(
@@ -518,8 +549,9 @@ class RDMRecord(CommonFieldsMixin, Record):
         This method gives back the next published latest record by parent or None if all
         records are deleted i.e `record.deletion_status != 'P'`.
 
-        :param parent: parent record.
-        :param excluded_latest: latest record to exclude find next published version
+        Args:
+            parent: parent record.
+            excluded_latest: latest record to exclude find next published version
         """
         with db.session.no_autoflush:
             rec_model_query = (

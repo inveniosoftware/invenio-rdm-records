@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2024 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2024 CERN.
+# SPDX-License-Identifier: MIT
 
 """Search dumpers for subject hierarchy support."""
 
@@ -57,7 +53,8 @@ class SubjectHierarchyDumperExt(SearchDumperExt):
     def __init__(self, splitchar=","):
         """Constructor.
 
-        :param splitchar: string to use to combine subject ids in hierarchy
+        Args:
+            splitchar: string to use to combine subject ids in hierarchy
         """
         super().__init__()
         self._splitchar = splitchar

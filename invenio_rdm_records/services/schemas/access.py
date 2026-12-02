@@ -1,14 +1,13 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2021 CERN.
-# Copyright (C) 2020-2021 Northwestern University.
-# Copyright (C) 2021 TU Wien.
-# Copyright (C) 2021-2025 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2021 CERN.
+# SPDX-FileCopyrightText: 2020-2021 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2021-2025 Graz University of Technology.
+# SPDX-FileCopyrightText: 2026 KTH Royal Institute of Technology.
+# SPDX-License-Identifier: MIT
 
 """RDM record schemas."""
+
+from datetime import datetime, timezone
 
 import arrow
 from invenio_i18n import lazy_gettext as _
@@ -34,7 +33,7 @@ class EmbargoSchema(Schema):
 
         if data.get("active", False):
             # 'active' is set to True => 'until' must be set to a future date
-            if until_date is None or until_date < arrow.utcnow():
+            if until_date is None or until_date < datetime.now(timezone.utc):
                 raise ValidationError(
                     _("Embargo end date must be set to a future date."),
                     field_name="until",
@@ -43,7 +42,7 @@ class EmbargoSchema(Schema):
         elif data.get("active", None) is not None:
             # 'active' is set to False => 'until' must be either set to a past
             #                             date, or not set at all
-            if until_date is not None and until_date > arrow.utcnow():
+            if until_date is not None and until_date > datetime.now(timezone.utc):
                 raise ValidationError(
                     _("Embargo end date must be unset or in the past."),
                     field_name="until",
@@ -62,8 +61,9 @@ class AccessSchema(Schema):
         """Check that the protection value is valid."""
         if value not in ["public", "restricted"]:
             raise ValidationError(
-                _("'{field_name}' must be either 'public' or 'restricted'").format(
-                    field_name=field_name
+                _(
+                    "'%(field_name)s' must be either 'public' or 'restricted'",
+                    field_name=field_name,
                 ),
                 "record",
             )

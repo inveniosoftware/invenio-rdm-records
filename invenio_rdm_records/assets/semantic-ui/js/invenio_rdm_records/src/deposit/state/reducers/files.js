@@ -1,9 +1,8 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 import {
   FILE_DELETED_SUCCESS,
@@ -15,6 +14,7 @@ import {
   FILE_UPLOAD_CANCELLED,
   FILE_UPLOAD_FAILED,
   FILE_UPLOAD_FINISHED,
+  FILE_UPLOAD_INITIALIZED,
   FILE_UPLOAD_IN_PROGRESS,
   FILE_UPLOAD_SAVE_DRAFT_FAILED,
   FILE_UPLOAD_SET_CANCEL_FUNCTION,
@@ -49,6 +49,18 @@ const fileReducer = (state = initialState, action) => {
             checksum: null,
             links: null,
             cancelUploadFn: null,
+          },
+        },
+        actionState: action.type,
+      };
+    case FILE_UPLOAD_INITIALIZED:
+      return {
+        ...state,
+        entries: {
+          ...state.entries,
+          [remoteFileName]: {
+            ...state.entries[remoteFileName],
+            links: action.payload.links,
           },
         },
         actionState: action.type,

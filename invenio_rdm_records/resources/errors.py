@@ -1,10 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2022 CERN.
-# Copyright (C) 2022 Northwestern University.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2022 CERN.
+# SPDX-FileCopyrightText: 2022 Northwestern University.
+# SPDX-License-Identifier: MIT
 
 """Resource errors."""
 
@@ -13,12 +9,13 @@ import json
 from flask import g
 from flask_resources import HTTPJSONException as _HTTPJSONException
 from flask_resources.serializers.json import JSONEncoder
+from invenio_i18n import lazy_gettext as _
 
 
 class HTTPJSONValidationWithMessageAsListException(_HTTPJSONException):
     """HTTP exception serializing to JSON where errors are in a list."""
 
-    description = "A validation error occurred."
+    description = _("A validation error occurred.")
 
     def __init__(self, exception):
         """Constructor."""

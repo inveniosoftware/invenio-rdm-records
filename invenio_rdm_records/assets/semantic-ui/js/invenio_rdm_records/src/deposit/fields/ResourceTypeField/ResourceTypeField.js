@@ -1,19 +1,36 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-// Copyright (C) 2021 Graz University of Technology.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-FileCopyrightText: 2021 Graz University of Technology.
+ * SPDX-License-Identifier: MIT
+ */
 
-import React, { Component } from "react";
 import PropTypes from "prop-types";
 import _get from "lodash/get";
-import { FieldLabel, SelectField } from "react-invenio-forms";
+import {
+  FieldLabel,
+  SelectField,
+  showHideOverridable,
+  mandatoryFieldCommonProps,
+} from "react-invenio-forms";
 import { i18next } from "@translations/invenio_rdm_records/i18next";
+import Overridable from "react-overridable";
 
-export class ResourceTypeField extends Component {
-  groupErrors = (errors, fieldPath) => {
+export function ResourceTypeFieldComponent({
+  fieldPath,
+  label = i18next.t("Resource type"),
+  labelIcon: propLabelIcon = "tag",
+  options,
+  placeholder,
+  helpText: propHelpText,
+  schema = "record",
+  optimized = true,
+  labelclassname = "field-label-class",
+  noResultsMessage = i18next.t("No results found."),
+  ...rest
+}) {
+  const restProps = { ...rest, labelclassname };
+  const groupErrors = (errors, fieldPath) => {
     const fieldErrors = _get(errors, fieldPath);
     if (fieldErrors) {
       return { content: fieldErrors };
@@ -21,25 +38,13 @@ export class ResourceTypeField extends Component {
     return null;
   };
 
-  /**
-   * Generate label value
-   *
-   * @param {object} option - back-end option
-   * @returns {string} label
-   */
-  _label = (option) => {
+  const _label = (option) => {
     return option.type_name + (option.subtype_name ? " / " + option.subtype_name : "");
   };
 
-  /**
-   * Convert back-end options to front-end options.
-   *
-   * @param {array} propsOptions - back-end options
-   * @returns {array} front-end options
-   */
-  createOptions = (propsOptions) => {
+  const createOptions = (propsOptions) => {
     return propsOptions
-      .map((o) => ({ ...o, label: this._label(o) }))
+      .map((o) => ({ ...o, label: _label(o) }))
       .sort((o1, o2) => o1.label.localeCompare(o2.label))
       .map((o) => {
         return {
@@ -50,27 +55,43 @@ export class ResourceTypeField extends Component {
       });
   };
 
-  render() {
-    const { fieldPath, label, labelIcon, options, ...restProps } = this.props;
-    const frontEndOptions = this.createOptions(options);
-    return (
+  const frontEndOptions = createOptions(options);
+
+  // Cannot show helpText or labelIcon when the field is inside an ArrayField
+  const helpText = schema === "record" ? propHelpText : undefined;
+  const labelIcon = schema === "record" ? propLabelIcon : undefined;
+
+  return (
+    <Overridable
+      id="InvenioRdmRecords.DepositForm.ResourceTypeField.Container"
+      fieldPath={fieldPath}
+      labelIcon={labelIcon}
+      label={label}
+      aria-label={label}
+      options={frontEndOptions}
+      placeholder={placeholder}
+      helpText={helpText}
+      optimized={optimized}
+      noResultsMessage={noResultsMessage}
+    >
       <SelectField
         fieldPath={fieldPath}
         label={<FieldLabel htmlFor={fieldPath} icon={labelIcon} label={label} />}
-        optimized
+        optimized={optimized}
         aria-label={label}
         options={frontEndOptions}
         selectOnBlur={false}
+        helpText={helpText}
+        placeholder={placeholder}
+        noResultsMessage={noResultsMessage}
+        required
         {...restProps}
       />
-    );
-  }
+    </Overridable>
+  );
 }
 
-ResourceTypeField.propTypes = {
-  fieldPath: PropTypes.string.isRequired,
-  label: PropTypes.string,
-  labelIcon: PropTypes.string,
+ResourceTypeFieldComponent.propTypes = {
   labelclassname: PropTypes.string,
   options: PropTypes.arrayOf(
     PropTypes.shape({
@@ -80,12 +101,13 @@ ResourceTypeField.propTypes = {
       id: PropTypes.string,
     })
   ).isRequired,
-  required: PropTypes.bool,
+  schema: PropTypes.oneOf(["record", "relatedWork"]),
+  optimized: PropTypes.bool,
+  noResultsMessage: PropTypes.string,
+  ...mandatoryFieldCommonProps,
 };
 
-ResourceTypeField.defaultProps = {
-  label: i18next.t("Resource type"),
-  labelIcon: "tag",
-  labelclassname: "field-label-class",
-  required: false,
-};
+export const ResourceTypeField = showHideOverridable(
+  "InvenioRdmRecords.DepositForm.ResourceTypeField",
+  ResourceTypeFieldComponent
+);

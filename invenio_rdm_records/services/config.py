@@ -1,14 +1,11 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020-2025 Northwestern University.
-# Copyright (C)      2021 TU Wien.
-# Copyright (C) 2021-2023 Graz University of Technology.
-# Copyright (C) 2022      Universität Hamburg
-# Copyright (C) 2024      KTH Royal Institute of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2026 CERN.
+# SPDX-FileCopyrightText: 2020-2025 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2021-2026 Graz University of Technology.
+# SPDX-FileCopyrightText: 2022 Universität Hamburg
+# SPDX-FileCopyrightText: 2024 KTH Royal Institute of Technology.
+# SPDX-FileCopyrightText: 2024 CESNET i.a.l.e.
+# SPDX-License-Identifier: MIT
 
 """RDM Record Service."""
 
@@ -33,7 +30,17 @@ from invenio_drafts_resources.services.records.config import (
 from invenio_drafts_resources.services.records.search_params import AllVersionsParam
 from invenio_indexer.api import RecordIndexer
 from invenio_records_resources.services import (
+    ConditionalLink,
+    EndpointLink,
+    ExternalLink,
+)
+from invenio_records_resources.services import (
     FileServiceConfig as BaseFileServiceConfig,
+)
+from invenio_records_resources.services import (
+    NestedLinks,
+    RecordEndpointLink,
+    pagination_endpoint_links,
 )
 from invenio_records_resources.services.base.config import (
     ConfiguratorMixin,
@@ -42,20 +49,10 @@ from invenio_records_resources.services.base.config import (
     SearchOptionsMixin,
     ServiceConfig,
 )
-from invenio_records_resources.services.base.links import (
-    ConditionalLink,
-    EndpointLink,
-    ExternalLink,
-    NestedLinks,
-)
 from invenio_records_resources.services.files.links import FileEndpointLink
 from invenio_records_resources.services.files.schema import FileSchema
 from invenio_records_resources.services.records.config import (
     RecordServiceConfig as BaseRecordServiceConfig,
-)
-from invenio_records_resources.services.records.links import (
-    RecordEndpointLink,
-    pagination_endpoint_links,
 )
 from invenio_records_resources.services.records.params import (
     FacetsParam,
@@ -68,6 +65,7 @@ from requests import Request
 from werkzeug.local import LocalProxy
 
 from invenio_rdm_records.records.processors.tiles import TilesProcessor
+from invenio_rdm_records.services.review.policy import NewRecordVersionReviewPolicy
 
 from ..records import RDMDraft, RDMRecord
 from ..records.api import RDMDraftMediaFiles, RDMRecordMediaFiles
@@ -79,6 +77,11 @@ from .customizations import (
     FromConfigRequiredPIDs,
 )
 from .permissions import RDMRecordPermissionPolicy
+from .request_policies import (
+    FileModificationPolicyEvaluator,
+    QuotaIncreasePolicyEvaluator,
+    RDMRecordDeletionPolicy,
+)
 from .result_items import GrantItem, GrantList, SecretLinkItem, SecretLinkList
 from .results import RDMRecordList, RDMRecordRevisionsList
 from .schemas import RDMParentSchema, RDMRecordSchema
@@ -89,7 +92,7 @@ from .schemas.parent.access import Grants as GrantsSchema
 from .schemas.parent.access import RequestAccessSchema
 from .schemas.parent.access import SecretLink as SecretLinkSchema
 from .schemas.parent.communities import CommunitiesSchema
-from .schemas.quota import QuotaSchema
+from .schemas.quota import QuotaSchema, UserQuotaSchema
 from .schemas.record_communities import RecordCommunitiesSchema
 from .schemas.tombstone import TombstoneSchema
 from .search_params import (
@@ -102,13 +105,18 @@ from .sort import VerifiedRecordsSortParam
 
 
 def is_draft_and_has_review(record, ctx):
-    """Determine if draft has doi."""
-    return is_draft(record, ctx) and record.parent.review is not None
+    """Determine if draft has a review."""
+    return is_draft(record, ctx) and record.get_review()
 
 
 def is_record_and_has_doi(record, ctx):
     """Determine if record has doi."""
     return is_record(record, ctx) and has_doi(record, ctx)
+
+
+def is_published(record, ctx):
+    """Determine if record is published record's draft."""
+    return record.is_published
 
 
 def is_record_or_draft_and_has_parent_doi(record, ctx):
@@ -191,6 +199,8 @@ def get_record_thumbnail_file(record, **kwargs):
 class RDMSearchOptions(SearchOptions, SearchOptionsMixin):
     """Search options for record search."""
 
+    verified_sorting_enabled = True
+
     facets = {
         "resource_type": facets.resource_type,
         "languages": facets.language,
@@ -208,6 +218,12 @@ class RDMSearchOptions(SearchOptions, SearchOptionsMixin):
         PublishedRecordsParam,
         MetricsParam,
     ]
+
+
+class RDMCommunityRecordSearchOptions(RDMSearchOptions):
+    """Search options for community record search."""
+
+    verified_sorting_enabled = False
 
 
 class RDMSearchDraftsOptions(SearchDraftsOptions, SearchOptionsMixin):
@@ -305,7 +321,7 @@ class ThumbnailLinks:
 
 record_doi_link = ConditionalLink(
     cond=is_datacite_test,
-    if_=RecordPIDLink("https://handle.stage.datacite.org/{+pid_doi}", when=has_doi),
+    if_=RecordPIDLink("https://handle.test.datacite.org/{+pid_doi}", when=has_doi),
     else_=RecordPIDLink("https://doi.org/{+pid_doi}", when=has_doi),
 )
 
@@ -358,6 +374,13 @@ def vars_self_iiif(drafcord, vars):
     vars["uuid"] = get_iiif_uuid_of_drafcord(drafcord, vars)
 
 
+def is_container(file_, ctx):
+    """Determine if a file is a container."""
+    # We do not have file service as part of context here, so we need to rely on the list of configured file extensions.
+    file_ext = splitext(file_.key)[1].lower()
+    return file_ext in current_app.config["RDM_RECORDS_CONTAINER_EXTENSIONS"]
+
+
 #
 # Default service configuration
 #
@@ -383,6 +406,11 @@ class RDMRecordCommunitiesConfig(ServiceConfig, ConfiguratorMixin):
     max_number_of_additions = 10
     # Max n. communities that can be removed at once
     max_number_of_removals = 10
+
+    components = FromConfig(
+        "RDM_RECORD_COMMUNITIES_SERVICE_COMPONENTS",
+        default=[],
+    )
 
 
 class RDMRecordRequestsConfig(ServiceConfig, ConfiguratorMixin):
@@ -415,6 +443,16 @@ class WithFileLinks(type):
 
     def __init__(cls, *args, **kwargs):
         """Constructor."""
+        cls.container_item_links_item = {
+            "content": EndpointLink(
+                "record_files.extract_container_item",
+                params=["pid_value", "key", "path"],
+                vars=lambda container_item_metadata, variables: variables.update(
+                    {"path": container_item_metadata["key"]}
+                ),
+            ),
+        }
+
         cls.file_links_list = {
             "self": EndpointLink(
                 f"{cls.name_of_file_blueprint}.search", params=["pid_value"]
@@ -492,6 +530,11 @@ class WithFileLinks(type):
                     }
                 ),
             ),
+            "container": FileEndpointLink(
+                f"{cls.name_of_file_blueprint}.list_container",
+                params=["pid_value", "key"],
+                when=is_container,
+            ),
         }
 
 
@@ -509,6 +552,8 @@ class FileServiceConfig(
 
     name_of_file_blueprint = ""  # Has to be overridden by descendants
     allow_archive_download = FromConfig("RDM_ARCHIVE_DOWNLOAD_ENABLED", True)
+
+    file_extractors = FromConfig("RDM_RECORD_FILE_EXTRACTORS", default=[])
 
 
 class RDMFileRecordServiceConfig(FileServiceConfig, ConfiguratorMixin):
@@ -550,10 +595,25 @@ class RDMRecordServiceConfig(RecordServiceConfig, ConfiguratorMixin):
     schema_request_access = RequestAccessSchema
     schema_tombstone = TombstoneSchema
     schema_quota = QuotaSchema
+    schema_user_quota = UserQuotaSchema
 
     # Permission policy
     permission_policy_cls = FromConfig(
         "RDM_PERMISSION_POLICY", default=RDMRecordPermissionPolicy, import_string=True
+    )
+
+    # Policies
+    deletion_policy = FromConfig(
+        "RDM_RECORD_DELETION_POLICY", default=RDMRecordDeletionPolicy
+    )
+    file_modification_policy = FromConfig(
+        "RDM_FILE_MODIFICATION_POLICY", default=FileModificationPolicyEvaluator
+    )
+    quota_increase_policy = FromConfig(
+        "RDM_QUOTA_INCREASE_POLICY", default=QuotaIncreasePolicyEvaluator
+    )
+    new_version_review_policy = FromConfig(
+        "RDM_NEW_RECORD_VERSION_REVIEW_POLICY", default=NewRecordVersionReviewPolicy
     )
 
     # Result classes
@@ -674,7 +734,7 @@ class RDMRecordServiceConfig(RecordServiceConfig, ConfiguratorMixin):
         "parent_doi": ConditionalLink(
             cond=is_datacite_test,
             if_=RecordPIDLink(
-                "https://handle.stage.datacite.org/{+parent_pid_doi}",
+                "https://handle.test.datacite.org/{+parent_pid_doi}",
                 when=is_record_or_draft_and_has_parent_doi,
             ),
             else_=RecordPIDLink(
@@ -771,11 +831,18 @@ class RDMRecordServiceConfig(RecordServiceConfig, ConfiguratorMixin):
         "access": RecordEndpointLink("records.update_access_settings"),
         # Communities
         "communities": RecordEndpointLink("record_communities.search"),
-        "communities-suggestions": RecordEndpointLink(
+        "communities-suggestions": RecordEndpointLink(  # TODO This is very bad? why hyphen?
             "record_communities.get_suggestions"
         ),
+        "request_deletion": RecordEndpointLink(
+            "records.request_deletion", when=is_published
+        ),
+        "file_modification": RecordEndpointLink(
+            "records.file_modification", when=is_published
+        ),
+        "quota_increase": RecordEndpointLink("records.quota_increase"),
         # Requests
-        # Unfortunately `record_pid`` was used in `RDMRecordRequestsResourceConfig``
+        # Unfortunately `record_pid` was used in `RDMRecordRequestsResourceConfig`
         # instead of `pid_value`, so we have to pass a bespoke vars func
         "requests": EndpointLink(
             "record_requests.search",
@@ -827,8 +894,8 @@ class RDMCommunityRecordsConfig(BaseRecordServiceConfig, ConfiguratorMixin):
         "RDM_SEARCH",
         "RDM_SORT_OPTIONS",
         "RDM_FACETS",
-        search_option_cls=RDMSearchOptions,
-        search_option_cls_key="RDM_SEARCH_OPTIONS_CLS",
+        search_option_cls=RDMCommunityRecordSearchOptions,
+        search_option_cls_key="RDM_COMMUNITY_RECORD_SEARCH_OPTIONS_CLS",
     )
     search_versions = FromConfigSearchOptions(
         "RDM_SEARCH_VERSIONING",

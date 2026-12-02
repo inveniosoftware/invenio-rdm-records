@@ -6,7 +6,9 @@
     en: Contact person
     sv: Kontaktperson
     de: Kontaktperson
+    es: Persona de contacto
     cs: Kontaktní osoba
+    ar: مسؤول الاتصال
 - id: datacollector
   props:
     datacite: DataCollector
@@ -15,7 +17,9 @@
     en: Data collector
     sv: Datainsamlare
     de: DatensammlerIn
+    es: Recolector de datos
     cs: Sběratel dat
+    ar: مجمّع البيانات
 - id: datacurator
   props:
     datacite: DataCurator
@@ -24,7 +28,9 @@
     en: Data curator
     sv: Datakurator
     de: DatenkuratorIn
+    es: Curador de datos
     cs: Kurátor dat
+    ar: معالج البيانات
 - id: datamanager
   props:
     datacite: DataManager
@@ -33,7 +39,9 @@
     en: Data manager
     sv: Dataansvarig
     de: DatenmanagerIn
+    es: Gestor de datos
     cs: Správce dat
+    ar: مدير البيانات
 - id: distributor
   props:
     datacite: Distributor
@@ -42,7 +50,9 @@
     en: Distributor
     sv: Distributör
     de: VerteilerIn
+    es: Distribuidor
     cs: Distributor
+    ar: الموزّع
 - id: editor
   props:
     datacite: Editor
@@ -51,7 +61,9 @@
     en: Editor
     sv: Redaktör
     de: EditorIn
+    es: Editor
     cs: Editor
+    ar: النّاشر
 - id: hostinginstitution
   props:
     datacite: HostingInstitution
@@ -60,7 +72,9 @@
     en: Hosting institution
     sv: Värdinstitution
     de: Bereitstellende Institution
+    es: Institución anfitriona
     cs: Hostující instituce
+    ar: المؤسّسة المضيّفة
 - id: producer
   props:
     datacite: Producer
@@ -69,7 +83,9 @@
     en: Producer
     sv: Producent
     de: ProduzentIn
+    es: Productor
     cs: Producent
+    ar: المنتج
 - id: projectleader
   props:
     datacite: ProjectLeader
@@ -78,7 +94,9 @@
     en: Project leader
     sv: Projektledare
     de: ProjektleiterIn
+    es: Líder de proyecto
     cs: Vedoucí projektu
+    ar: قائد المشروع
 - id: projectmanager
   props:
     datacite: ProjectManager
@@ -87,7 +105,9 @@
     en: Project manager
     sv: Projektansvarig
     de: ProjektmanagerIn
+    es: Gerente de proyecto
     cs: Manažer projektu
+    ar: مدير المشروع
 - id: projectmember
   props:
     datacite: ProjectMember
@@ -96,7 +116,9 @@
     en: Project member
     sv: Projektmedlem
     de: Projektmitglied
+    es: Miembro del proyecto
     cs: Člen projektu
+    ar: عضو بالمشروع
 - id: registrationagency
   props:
     datacite: RegistrationAgency
@@ -105,7 +127,9 @@
     en: Registration agency
     sv: Registreringsorgan
     de: Registrierungsstelle
+    es: Agencia de registro
     cs: Registrační agentura
+    ar: وكالة التسجيل
 - id: registrationauthority
   props:
     datacite: RegistrationAuthority
@@ -114,7 +138,9 @@
     en: Registration authority
     sv: Registreringsmyndighet
     de: Registrierungsbehörde
+    es: Autoridad de registro
     cs: Registrační autorita
+    ar: هيئة التسجيل
 - id: relatedperson
   props:
     datacite: RelatedPerson
@@ -123,7 +149,9 @@
     en: Related person
     sv: Relaterad person
     de: Verwandte Person
+    es: Persona relacionada
     cs: Související osoba
+    ar: الشخص ذو الصلة
 - id: researcher
   props:
     datacite: Researcher
@@ -132,7 +160,9 @@
     en: Researcher
     sv: Forskare
     de: WissenschaftlerIn
+    es: Investigador
     cs: Výzkumník
+    ar: باحث
 - id: researchgroup
   props:
     datacite: ResearchGroup
@@ -141,7 +171,9 @@
     en: Research group
     sv: Forskningsgrupp
     de: Forschungsgruppe
+    es: Grupo de investigación
     cs: Výzkumná skupina
+    ar: مجموعة باحثين
 - id: rightsholder
   props:
     datacite: RightsHolder
@@ -150,7 +182,9 @@
     en: Rights holder
     sv: Rättighetsinnehavare
     de: RechteinhaberIn
+    es: Titular de derechos
     cs: Držitel práv
+    ar: صاحب الحقوق
 - id: sponsor
   props:
     datacite: Sponsor
@@ -159,7 +193,9 @@
     en: Sponsor
     sv: Sponsor
     de: Sponsor
+    es: Patrocinador
     cs: Sponzor
+    ar: الراعي
 - id: supervisor
   props:
     datacite: Supervisor
@@ -168,7 +204,20 @@
     en: Supervisor
     sv: Handledare
     de: SupervisorIn
+    es: Supervisor
     cs: Supervizor
+    ar: مشرف
+- id: translator
+  props:
+    datacite: Translator
+    marc: trl
+  title:
+    en: Translator
+    sv: Översättare
+    de: Übersetzer
+    es: Traductor
+    cs: Překladatel
+    ar: مترجم
 - id: workpackageleader
   props:
     datacite: WorkPackageLeader
@@ -177,7 +226,9 @@
     en: Work package leader
     sv: Arbetspaketsledare
     de: ArbeitspaketleiterIn
+    es: Líder del paquete de trabajo
     cs: Vedoucí pracovního balíku
+    ar: قائد حزمة العمل
 - id: other
   props:
     datacite: Other
@@ -186,4 +237,6 @@
     en: Other
     sv: Övriga
     de: Andere
+    es: Otro
     cs: Jiné
+    ar: آخر

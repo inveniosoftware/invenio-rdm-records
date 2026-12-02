@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2019-2020 CERN.
-# Copyright (C) 2019-2020 Northwestern University.
-# Copyright (C)      2021 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-# under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2019-2020 CERN.
+# SPDX-FileCopyrightText: 2019-2020 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-License-Identifier: MIT
 
 # Usage:
 #   ./run-tests.sh [-K|--keep-services] [pytest options and args...]
@@ -52,8 +48,6 @@ if [[ ${keep_services} -eq 0 ]]; then
 fi
 
 export LC_TIME=en_US.UTF-8
-python -m check_manifest
-python -m sphinx.cmd.build -qnNW docs docs/_build/html
 eval "$(docker-services-cli up --db ${DB:-postgresql} --search ${SEARCH:-opensearch} --mq ${MQ:-rabbitmq} --cache ${CACHE:-redis} --env)"
 # Note: expansion of pytest_args looks like below to not cause an unbound
 # variable error when 1) "nounset" and 2) the array is empty.

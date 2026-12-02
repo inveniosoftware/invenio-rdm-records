@@ -1,19 +1,23 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2025 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-// Copyright (C) 2021 Graz University of Technology.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2025 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-FileCopyrightText: 2021 Graz University of Technology.
+ * SPDX-License-Identifier: MIT
+ */
 
 import _find from "lodash/find";
-import React, { Component } from "react";
 import PropTypes from "prop-types";
 import { getIn, FieldArray } from "formik";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { DndProvider } from "react-dnd";
-import { FieldLabel, FeedbackLabel } from "react-invenio-forms";
+import {
+  FieldLabel,
+  FeedbackLabel,
+  showHideOverridable,
+  fieldCommonProps,
+} from "react-invenio-forms";
 import { Button, Form, Icon, List } from "semantic-ui-react";
+import Overridable from "react-overridable";
 
 import { LicenseModal } from "./LicenseModal";
 import { LicenseFieldItem } from "./LicenseFieldItem";
@@ -54,40 +58,45 @@ class VisibleLicense {
   }
 }
 
-class LicenseFieldForm extends Component {
-  render() {
-    const {
-      label,
-      labelIcon,
-      fieldPath,
-      uiFieldPath,
-      form: { values, errors, initialErrors, initialValues },
-      move: formikArrayMove,
-      push: formikArrayPush,
-      remove: formikArrayRemove,
-      replace: formikArrayReplace,
-      required,
-      searchConfig,
-      serializeLicenses,
-    } = this.props;
+function LicenseFieldForm({
+  label,
+  labelIcon = undefined,
+  fieldPath,
+  uiFieldPath = undefined,
+  form: { values, errors, initialErrors, initialValues },
+  move: formikArrayMove,
+  push: formikArrayPush,
+  remove: formikArrayRemove,
+  replace: formikArrayReplace,
+  required,
+  searchConfig,
+  serializeLicenses = undefined,
+  disabled,
+}) {
+  const uiRights = getIn(values, uiFieldPath, []);
 
-    const uiRights = getIn(values, uiFieldPath, []);
+  const licenseList = getIn(values, fieldPath, []);
+  const formikInitialValues = getIn(initialValues, fieldPath, []);
 
-    const licenseList = getIn(values, fieldPath, []);
-    const formikInitialValues = getIn(initialValues, fieldPath, []);
+  const error = getIn(errors, fieldPath, null);
+  const initialError = getIn(initialErrors, fieldPath, null);
+  const licenseError = error || (licenseList === formikInitialValues && initialError);
 
-    const error = getIn(errors, fieldPath, null);
-    const initialError = getIn(initialErrors, fieldPath, null);
-    const licenseError = error || (licenseList === formikInitialValues && initialError);
+  let className = "";
+  if (licenseError) {
+    className = typeof licenseError !== "string" ? licenseError.severity : "error";
+  }
 
-    let className = "";
-    if (licenseError) {
-      className = typeof licenseError !== "string" ? licenseError.severity : "error";
-    }
-
-    return (
+  return (
+    <Overridable
+      id="InvenioRdmRecords.DepositForm.LicenseField.Container"
+      className={className}
+      labelIcon={labelIcon}
+      label={label}
+      required={required}
+    >
       <DndProvider backend={HTML5Backend}>
-        <Form.Field required={required} className={className}>
+        <Form.Field required={required} disabled={disabled} className={className}>
           <FieldLabel htmlFor={fieldPath} icon={labelIcon} label={label} />
           <List>
             {getIn(values, fieldPath, []).map((value, index) => {
@@ -114,6 +123,7 @@ class LicenseFieldForm extends Component {
                 icon
                 labelPosition="left"
                 className={className}
+                disabled={disabled}
               >
                 <Icon name="add" />
                 {i18next.t("Add standard")}
@@ -135,6 +145,7 @@ class LicenseFieldForm extends Component {
                 icon
                 labelPosition="left"
                 className={className}
+                disabled={disabled}
               >
                 <Icon name="add" />
                 {i18next.t("Add custom")}
@@ -149,14 +160,11 @@ class LicenseFieldForm extends Component {
           {licenseError && <FeedbackLabel fieldPath={fieldPath} />}
         </Form.Field>
       </DndProvider>
-    );
-  }
+    </Overridable>
+  );
 }
 
 LicenseFieldForm.propTypes = {
-  label: PropTypes.node.isRequired,
-  labelIcon: PropTypes.node,
-  fieldPath: PropTypes.string.isRequired,
   uiFieldPath: PropTypes.string,
   form: PropTypes.object.isRequired,
   move: PropTypes.func.isRequired,
@@ -166,42 +174,44 @@ LicenseFieldForm.propTypes = {
   required: PropTypes.bool.isRequired,
   searchConfig: PropTypes.object.isRequired,
   serializeLicenses: PropTypes.func,
+  ...fieldCommonProps,
 };
 
-LicenseFieldForm.defaultProps = {
-  labelIcon: undefined,
-  uiFieldPath: undefined,
-  serializeLicenses: undefined,
-};
-
-export class LicenseField extends Component {
-  render() {
-    const { fieldPath } = this.props;
-    return (
-      <FieldArray
-        name={fieldPath}
-        component={(formikProps) => (
-          <LicenseFieldForm {...formikProps} {...this.props} />
-        )}
-      />
-    );
-  }
+function LicenseFieldComponent({
+  fieldPath,
+  label = i18next.t("Licenses"),
+  uiFieldPath = "ui.rights",
+  labelIcon = "drivers license",
+  required = false,
+  serializeLicenses = undefined,
+  ...rest
+}) {
+  const props = {
+    ...rest,
+    fieldPath,
+    label,
+    uiFieldPath,
+    labelIcon,
+    required,
+    serializeLicenses,
+  };
+  return (
+    <FieldArray
+      name={fieldPath}
+      component={(formikProps) => <LicenseFieldForm {...formikProps} {...props} />}
+    />
+  );
 }
 
-LicenseField.propTypes = {
-  fieldPath: PropTypes.string.isRequired,
-  label: PropTypes.string,
-  labelIcon: PropTypes.string,
+LicenseFieldComponent.propTypes = {
   searchConfig: PropTypes.object.isRequired,
   required: PropTypes.bool,
   serializeLicenses: PropTypes.func,
   uiFieldPath: PropTypes.string,
+  ...fieldCommonProps,
 };
 
-LicenseField.defaultProps = {
-  label: i18next.t("Licenses"),
-  uiFieldPath: "ui.rights",
-  labelIcon: "drivers license",
-  required: false,
-  serializeLicenses: undefined,
-};
+export const LicenseField = showHideOverridable(
+  "InvenioRdmRecords.DepositForm.LicenseField",
+  LicenseFieldComponent
+);

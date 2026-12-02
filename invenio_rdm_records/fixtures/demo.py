@@ -1,10 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2019-2022 CERN.
-# Copyright (C) 2019-2022 Northwestern University.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2019-2022 CERN.
+# SPDX-FileCopyrightText: 2019-2022 Northwestern University.
+# SPDX-FileCopyrightText: 2026 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Fake demo records."""
 
@@ -63,7 +60,8 @@ class CachedVocabularies:
             res_types = cls._read_vocabulary("resourcetypes")
 
             for res in res_types:
-                cls._resource_type_ids.append(res["id"])
+                if "depositable" in res.get("tags", []):
+                    cls._resource_type_ids.append(res["id"])
 
         random_id = random.choice(cls._resource_type_ids)
         return {"id": random_id}
@@ -158,7 +156,7 @@ def fake_edtf_level_0():
     if random.choice([True, False]):
         # get f_date as date object
         parser = level0Expression("level0")
-        parsed_date = parser.parseString(f_date)[0]
+        parsed_date = parser.parse_string(f_date)[0]
         date_tuple = parsed_date.lower_strict()[:3]
         f_date_object = datetime.date(*date_tuple)
 

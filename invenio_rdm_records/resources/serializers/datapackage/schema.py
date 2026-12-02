@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2024 Open Knowledge Foundation
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2024 Open Knowledge Foundation
+# SPDX-License-Identifier: MIT
 
 """Data Package based Schema for Invenio RDM Records."""
 
@@ -48,7 +44,7 @@ class DataPackageSchema(Schema):
                 resource["name"] = file.get("key")
                 resource["path"] = f'{basepath}/files/{file.get("key")}'
                 resource["format"] = file.get("ext")
-                resource["mimetype"] = file.get("mimetype")
+                resource["mediatype"] = file.get("mimetype")
                 resource["bytes"] = file.get("size")
                 resource["hash"] = file.get("checksum")
                 resource = {k: v for k, v in resource.items() if v is not None}

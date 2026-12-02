@@ -1,12 +1,11 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2026 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 import PropTypes from "prop-types";
-import React, { Component } from "react";
+import { useEffect, useRef } from "react";
 import { BaseForm } from "react-invenio-forms";
 import { connect } from "react-redux";
 import {
@@ -24,42 +23,53 @@ import {
 } from "../state/actions";
 import { scrollTop } from "../utils";
 
-class DepositBootstrapComponent extends Component {
-  componentDidMount() {
-    window.addEventListener("beforeunload", (e) => {
-      const { fileUploadOngoing } = this.props;
+function DepositBootstrapComponent({
+  fileUploadOngoing = false,
+  saveAction,
+  publishAction,
+  submitReviewAction,
+  previewAction,
+  deleteAction,
+  reservePIDAction,
+  discardPIDAction,
+  errors = undefined,
+  record,
+  children = undefined,
+}) {
+  const submitContextRef = useRef(undefined);
+
+  useEffect(() => {
+    const onBeforeUnload = (e) => {
       if (fileUploadOngoing) {
         e.returnValue = "";
         return "";
       }
-    });
-    window.addEventListener("unload", async () => {
+      return undefined;
+    };
+    const onUnload = async () => {
       // TODO: cancel all uploads
       // Investigate if it's possible to wait for the deletion request to complete
       // before unloading the page
-    });
-  }
+    };
 
-  submitContext = undefined;
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("unload", onUnload);
 
-  setSubmitContext = (actionName, extra = {}) => {
-    this.submitContext = {
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("unload", onUnload);
+    };
+  }, [fileUploadOngoing]);
+
+  const setSubmitContext = (actionName, extra = {}) => {
+    submitContextRef.current = {
       actionName: actionName,
       extra: extra,
     };
   };
 
-  onFormSubmit = async (values, formikBag) => {
-    const {
-      saveAction,
-      publishAction,
-      submitReview,
-      previewAction,
-      deleteAction,
-      reservePIDAction,
-      discardPIDAction,
-    } = this.props;
-    const { actionName, extra } = this.submitContext;
+  const onFormSubmit = async (values, formikBag) => {
+    const { actionName, extra } = submitContextRef.current ?? {};
 
     let actionFunc = undefined;
     const params = {};
@@ -75,7 +85,7 @@ class DepositBootstrapComponent extends Component {
         params["removeSelectedCommunity"] = true;
         break;
       case DepositFormSubmitActions.SUBMIT_REVIEW:
-        actionFunc = submitReview;
+        actionFunc = submitReviewAction;
         params["reviewComment"] = extra["reviewComment"];
         params["directPublish"] = extra["directPublish"];
         break;
@@ -110,36 +120,31 @@ class DepositBootstrapComponent extends Component {
       }
     } finally {
       // reset the action name after having handled it
-      this.submitContext = {};
+      submitContextRef.current = {};
     }
   };
 
-  render() {
-    const { errors, record, children } = this.props;
-    return (
-      <DepositFormSubmitContext.Provider
-        value={{ setSubmitContext: this.setSubmitContext }}
+  return (
+    <DepositFormSubmitContext.Provider value={{ setSubmitContext: setSubmitContext }}>
+      <BaseForm
+        onSubmit={onFormSubmit}
+        formik={{
+          // enableReinitialise needed due to
+          // updated draft PID (and the endpoint URL as a consequence).
+          // After saving draft for the first time, a new PID is obtained,
+          // initial values need to be updated with draft record containing
+          // the new PID in its payload, otherwise a new PID
+          // is requested on each action, generating countless drafts
+          enableReinitialize: true,
+          initialValues: record,
+          // errors need to be repopulated after form is reinitialised
+          ...(errors && { initialErrors: errors }),
+        }}
       >
-        <BaseForm
-          onSubmit={this.onFormSubmit}
-          formik={{
-            // enableReinitialise needed due to
-            // updated draft PID (and the endpoint URL as a consequence).
-            // After saving draft for the first time, a new PID is obtained,
-            // initial values need to be updated with draft record containing
-            // the new PID in its payload, otherwise a new PID
-            // is requested on each action, generating countless drafts
-            enableReinitialize: true,
-            initialValues: record,
-            // errors need to be repopulated after form is reinitialised
-            ...(errors && { initialErrors: errors }),
-          }}
-        >
-          {children}
-        </BaseForm>
-      </DepositFormSubmitContext.Provider>
-    );
-  }
+        {children}
+      </BaseForm>
+    </DepositFormSubmitContext.Provider>
+  );
 }
 
 DepositBootstrapComponent.propTypes = {
@@ -148,18 +153,12 @@ DepositBootstrapComponent.propTypes = {
   children: PropTypes.node,
   saveAction: PropTypes.func.isRequired,
   publishAction: PropTypes.func.isRequired,
-  submitReview: PropTypes.func.isRequired,
+  submitReviewAction: PropTypes.func.isRequired,
   previewAction: PropTypes.func.isRequired,
   deleteAction: PropTypes.func.isRequired,
   reservePIDAction: PropTypes.func.isRequired,
   discardPIDAction: PropTypes.func.isRequired,
   fileUploadOngoing: PropTypes.bool,
-};
-
-DepositBootstrapComponent.defaultProps = {
-  errors: undefined,
-  children: undefined,
-  fileUploadOngoing: false,
 };
 
 const mapStateToProps = (state) => {
@@ -176,7 +175,7 @@ const mapStateToProps = (state) => {
 const mapDispatchToProps = (dispatch) => ({
   publishAction: (values, { removeSelectedCommunity = false }) =>
     dispatch(publish(values, { removeSelectedCommunity })),
-  submitReview: (values, { reviewComment, directPublish }) =>
+  submitReviewAction: (values, { reviewComment, directPublish }) =>
     dispatch(submitReview(values, { reviewComment, directPublish })),
   saveAction: (values) => dispatch(save(values)),
   previewAction: (values) => dispatch(preview(values)),

@@ -1,9 +1,7 @@
-#
-# Copyright (C) 2023 CERN.
-# Copyright (C) 2024 KTH Royal Institute of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023 CERN.
+# SPDX-FileCopyrightText: 2024 KTH Royal Institute of Technology.
+# SPDX-License-Identifier: MIT
+
 """Journal custom fields.
 
 Implements the following fields:
@@ -105,7 +103,7 @@ JOURNAL_CUSTOM_FIELDS_UI = {
                     "placeholder": _("e.g. 2077-9550"),
                     "description": _("International Standard Serial Number"),
                 },
-                "icon": "newspaper outline",
+                "labelIcon": "newspaper outline",
             },
         }
     ],

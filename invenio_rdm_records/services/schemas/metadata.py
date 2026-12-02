@@ -1,15 +1,11 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020 Northwestern University.
-# Copyright (C) 2021-2025 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2025 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2021-2025 Graz University of Technology.
+# SPDX-FileCopyrightText: 2026 KTH Royal Institute of Technology.
+# SPDX-License-Identifier: MIT
 
 """RDM record schemas."""
 
-from functools import partial
 from urllib import parse
 
 from flask import current_app
@@ -35,11 +31,12 @@ from marshmallow_utils.fields import (
     EDTFDateTimeString,
     IdentifierSet,
     IdentifierValueSet,
-    SanitizedHTML,
     SanitizedUnicode,
 )
 from marshmallow_utils.schemas import GeometryObjectSchema, IdentifierSchema
 from werkzeug.local import LocalProxy
+
+from .fields import SanitizedHTML
 
 record_personorg_schemes = LocalProxy(
     lambda: current_app.config["RDM_RECORDS_PERSONORG_SCHEMES"]
@@ -48,6 +45,10 @@ record_personorg_schemes = LocalProxy(
 
 record_identifiers_schemes = LocalProxy(
     lambda: current_app.config["RDM_RECORDS_IDENTIFIERS_SCHEMES"]
+)
+
+record_related_identifiers_schemes = LocalProxy(
+    lambda: current_app.config["RDM_RECORDS_RELATED_IDENTIFIERS_SCHEMES"]
 )
 
 record_location_schemes = LocalProxy(
@@ -85,11 +86,11 @@ class PersonOrOrganizationSchema(Schema):
         required=True,
         validate=validate.OneOf(
             choices=NAMES,
-            error=_("Invalid value. Choose one of {NAMES}.").format(NAMES=NAMES),
+            error=_("Invalid value. Choose one of %(names)s.", names=NAMES),
         ),
         error_messages={
             # [] needed to mirror error message above
-            "required": [_("Invalid value. Choose one of {NAMES}.").format(NAMES=NAMES)]
+            "required": [_("Invalid value. Choose one of %(names)s.", names=NAMES)]
         },
     )
     name = SanitizedUnicode()
@@ -97,13 +98,10 @@ class PersonOrOrganizationSchema(Schema):
     family_name = SanitizedUnicode()
     identifiers = IdentifierSet(
         fields.Nested(
-            partial(
-                IdentifierSchema,
-                # It is intended to allow org schemes to be sent as personal
-                # and viceversa. This is a trade off learnt from running
-                # Zenodo in production.
-                allowed_schemes=record_personorg_schemes,
-            )
+            # It is intended to allow org schemes to be sent as personal
+            # and viceversa. This is a trade off learnt from running
+            # Zenodo in production.
+            IdentifierSchema(allowed_schemes=record_personorg_schemes),
         )
     )
 
@@ -261,7 +259,7 @@ class DateSchema(Schema):
 
     date = EDTFDateTimeString(required=True)
     type = fields.Nested(VocabularySchema, required=True)
-    description = fields.Str()
+    description = SanitizedUnicode()
 
 
 class RelatedIdentifierSchema(IdentifierSchema):
@@ -269,7 +267,7 @@ class RelatedIdentifierSchema(IdentifierSchema):
 
     def __init__(self, **kwargs):
         """Constructor."""
-        super().__init__(allowed_schemes=record_identifiers_schemes, **kwargs)
+        super().__init__(allowed_schemes=record_related_identifiers_schemes, **kwargs)
 
     relation_type = fields.Nested(VocabularySchema)
     resource_type = fields.Nested(VocabularySchema)
@@ -300,7 +298,7 @@ class ReferenceSchema(IdentifierSchema):
     def __init__(self, **kwargs):
         """Constructor."""
         super().__init__(
-            allowed_schemes=record_identifiers_schemes,
+            allowed_schemes=record_related_identifiers_schemes,
             identifier_required=False,
             **kwargs,
         )
@@ -321,15 +319,16 @@ class LocationSchema(Schema):
     geometry = fields.Nested(GeometryObjectSchema)
     place = SanitizedUnicode()
     identifiers = fields.List(
-        fields.Nested(
-            partial(IdentifierSchema, allowed_schemes=record_location_schemes)
-        )
+        fields.Nested(IdentifierSchema(allowed_schemes=record_location_schemes))
     )
     description = SanitizedUnicode()
 
     @validates_schema
     def validate_data(self, data, **kwargs):
         """Validate identifier based on type."""
+        # Turning off formatting for Python 3.9 black compatability
+        # Remove these comments once Python 3.9 support is no longer needed
+        # fmt: off
         if (
             not data.get("geometry")
             and not data.get("place")
@@ -337,13 +336,10 @@ class LocationSchema(Schema):
             and not data.get("description")
         ):
             raise ValidationError(
-                {
-                    "locations": _(
-                        "At least one of ['geometry', 'place', \
-                identifiers', 'description'] must be present."
-                    )
-                }
+                {"locations": _("At least one of ['geometry', 'place', \
+                identifiers', 'description'] must be present.")}
             )
+        # fmt: on
 
 
 class FeatureSchema(Schema):
@@ -372,9 +368,7 @@ class MetadataSchema(Schema):
     languages = fields.List(fields.Nested(VocabularySchema))
     # alternate identifiers
     identifiers = IdentifierValueSet(
-        fields.Nested(
-            partial(IdentifierSchema, allowed_schemes=record_identifiers_schemes)
-        )
+        fields.Nested(IdentifierSchema(allowed_schemes=record_identifiers_schemes))
     )
     related_identifiers = fields.List(fields.Nested(RelatedIdentifierSchema))
     sizes = fields.List(
@@ -383,7 +377,7 @@ class MetadataSchema(Schema):
     formats = fields.List(
         SanitizedUnicode(validate=_not_blank(_("Format cannot be a blank string.")))
     )
-    version = SanitizedUnicode()
+    version = SanitizedUnicode(validate=validate.Length(max=191))
     rights = fields.List(fields.Nested(RightsSchema))
     copyright = SanitizedHTML(validate=validate.Length(min=1))
     description = SanitizedHTML(validate=validate.Length(min=3))

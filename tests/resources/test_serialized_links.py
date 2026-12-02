@@ -1,10 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020-2021 Northwestern University.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2026 CERN.
+# SPDX-FileCopyrightText: 2020-2021 Northwestern University.
+# SPDX-FileCopyrightText: 2026 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Test RDMRecordService generated links."""
 
@@ -18,7 +15,7 @@ from invenio_rdm_records.records import RDMDraft, RDMRecord
 @pytest.fixture
 def draft_json(running_app, client, minimal_record, users, headers):
     """RDM Draft fixture."""
-    login_user(users[0], remember=True)
+    login_user(users[0])
     login_user_via_session(client, email=users[0].email)
 
     response = client.post("/records", json=minimal_record, headers=headers)
@@ -78,6 +75,7 @@ def test_draft_links(client, draft_json, minimal_record, headers):
         "access_grants": f"https://127.0.0.1:5000/api/records/{pid_value}/access/grants",
         "access_users": f"https://127.0.0.1:5000/api/records/{pid_value}/access/users",
         "access_groups": f"https://127.0.0.1:5000/api/records/{pid_value}/access/groups",
+        "quota_increase": f"https://127.0.0.1:5000/api/records/{pid_value}/quota-increase",  # noqa
     }
 
     assert expected_links == created_draft_links == read_draft_links
@@ -97,8 +95,8 @@ def test_record_links(client, published_json, headers):
         "self": f"https://127.0.0.1:5000/api/records/{pid_value}",
         "self_html": f"https://127.0.0.1:5000/records/{pid_value}",
         "preview_html": f"https://127.0.0.1:5000/records/{pid_value}?preview=1",
-        "doi": f"https://handle.stage.datacite.org/{doi_value}",
-        "self_doi": f"https://handle.stage.datacite.org/{doi_value}",
+        "doi": f"https://handle.test.datacite.org/{doi_value}",
+        "self_doi": f"https://handle.test.datacite.org/{doi_value}",
         "self_doi_html": f"https://127.0.0.1:5000/doi/{doi_value}",
         "draft": f"https://127.0.0.1:5000/api/records/{pid_value}/draft",
         "files": f"https://127.0.0.1:5000/api/records/{pid_value}/files",
@@ -107,7 +105,7 @@ def test_record_links(client, published_json, headers):
         "archive_media": f"https://127.0.0.1:5000/api/records/{pid_value}/media-files-archive",
         "parent": f"https://127.0.0.1:5000/api/records/{parent_pid_value}",
         "parent_html": f"https://127.0.0.1:5000/records/{parent_pid_value}",
-        "parent_doi": f"https://handle.stage.datacite.org/{parent_doi_value}",
+        "parent_doi": f"https://handle.test.datacite.org/{parent_doi_value}",
         "parent_doi_html": f"https://127.0.0.1:5000/doi/{parent_doi_value}",
         "versions": f"https://127.0.0.1:5000/api/records/{pid_value}/versions",
         "latest": f"https://127.0.0.1:5000/api/records/{pid_value}/versions/latest",  # noqa
@@ -124,6 +122,9 @@ def test_record_links(client, published_json, headers):
         "access_grants": f"https://127.0.0.1:5000/api/records/{pid_value}/access/grants",
         "access_users": f"https://127.0.0.1:5000/api/records/{pid_value}/access/users",
         "access_groups": f"https://127.0.0.1:5000/api/records/{pid_value}/access/groups",
+        "request_deletion": f"https://127.0.0.1:5000/api/records/{pid_value}/request-deletion",  # noqa
+        "file_modification": f"https://127.0.0.1:5000/api/records/{pid_value}/file-modification",  # noqa
+        "quota_increase": f"https://127.0.0.1:5000/api/records/{pid_value}/quota-increase",  # noqa
     }
 
     assert expected_links == published_record_links == read_record_links

@@ -1,14 +1,10 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 TU Wien.
-# Copyright (C) 2025 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2026 TU Wien.
+# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Systemfield for managing tombstone information of a record."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from invenio_records.systemfields import SystemField
 from invenio_requests.resolvers.registry import ResolverRegistry
@@ -25,6 +21,7 @@ class Tombstone:
         self.removal_date = data.get("removal_date")
         self.citation_text = data.get("citation_text")
         self.is_visible = data.get("is_visible", True)
+        self.deletion_policy = data.get("deletion_policy")
 
     @property
     def removal_reason(self):
@@ -36,12 +33,16 @@ class Tombstone:
         """Set the removal reason, referencing the corresponding vocabulary.
 
         If the value is a string, it will be turned into a dictionary of the
-        shape ``{"id": value}``.
+        shape `{"id": value}`.
         """
         # NOTE: the validity of the reference is checked
         #       in the record's relations systemfield
         if isinstance(value, str):
             value = {"id": value}
+        elif isinstance(value, dict):
+            # in case we run into a dictionary, we want to avoid shallow copies
+            # that are subject to side effects -> we take only what we're interested in
+            value = {"id": value["id"]}
 
         self._removal_reason = value
 
@@ -66,9 +67,9 @@ class Tombstone:
 
         If the value is a string or integer, it is assumed that the
         reference is a user and the value will be turned into a dictionary
-        of the shape ``{"user": value}``.
-        If the value is a referenceable entity (such as a ``User`` object),
-        the ``ResolverRegistry`` will be used to create a reference dict.
+        of the shape `{"user": value}`.
+        If the value is a referenceable entity (such as a `User` object),
+        the `ResolverRegistry` will be used to create a reference dict.
         """
         if value is None:
             self._removed_by = None
@@ -91,7 +92,7 @@ class Tombstone:
     def removal_date(self, value):
         """Set the removal date."""
         if value is None:
-            value = datetime.utcnow()
+            value = datetime.now(timezone.utc)
 
         if isinstance(value, datetime):
             value = value.isoformat()
@@ -119,8 +120,25 @@ class Tombstone:
         self._is_visible = bool(value)
 
     @property
+    def deletion_policy(self):
+        """Get the deletion policy."""
+        return self._deletion_policy
+
+    @deletion_policy.setter
+    def deletion_policy(self, value):
+        """Set the deletion policy.
+
+        If the value is a string, it will be turned into a dictionary of the
+        shape `{"id": value}`.
+        """
+        if isinstance(value, str):
+            value = {"id": value}
+
+        self._deletion_policy = value
+
+    @property
     def removed_by_proxy(self):
-        """Resolve the entity proxy for ``self.removed_by``."""
+        """Resolve the entity proxy for `self.removed_by`."""
         if self.removed_by is None:
             return None
         else:
@@ -138,6 +156,8 @@ class Tombstone:
 
         if self.removal_reason:
             data["removal_reason"] = self.removal_reason
+        if self.deletion_policy:
+            data["deletion_policy"] = self.deletion_policy
 
         return data
 

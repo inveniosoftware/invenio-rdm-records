@@ -1,11 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020 Northwestern University.
-# Copyright (C) 2021 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2024 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-License-Identifier: MIT
 
 """Pytest configuration.
 
@@ -25,18 +21,6 @@ def init_file(client, recid, key, headers):
         headers=headers,
         json=[{"key": key}],
     )
-
-
-@pytest.fixture(scope="function")
-def db(database):
-    """Overrides the `pytest_invenio.db` to force db recreation.
-
-    Scope: function
-
-    Force the recreation of the database as nested sessions are misbehaving with
-    sqlalchemy-continuum.
-    """
-    yield database
 
 
 @pytest.fixture(scope="function")

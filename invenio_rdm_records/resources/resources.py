@@ -1,23 +1,20 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020 Northwestern University.
-# Copyright (C) 2021 TU Wien.
-# Copyright (C) 2021 data-futures.
-# Copyright (C) 2022 Universität Hamburg.
-# Copyright (C) 2025 KTH Royal Institute of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2026 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2021 data-futures.
+# SPDX-FileCopyrightText: 2022 Universität Hamburg.
+# SPDX-FileCopyrightText: 2025 KTH Royal Institute of Technology.
+# SPDX-License-Identifier: MIT
 
 """Bibliographic Record Resource."""
 
 from functools import wraps
 
-from flask import abort, current_app, g, redirect, url_for
+from flask import abort, current_app, flash, g, redirect, url_for
 from flask_resources import Resource, resource_requestctx, response_handler, route
 from invenio_base import invenio_url_for
 from invenio_drafts_resources.resources import RecordResource
+from invenio_i18n import lazy_gettext as _
 from invenio_records_resources.resources.errors import ErrorHandlersMixin
 from invenio_records_resources.resources.records.resource import (
     request_data,
@@ -35,10 +32,11 @@ from sqlalchemy.exc import NoResultFound
 def response_header_signposting(f):
     """Add signposting link to view's reponse headers.
 
-    :param headers: response headers
-    :type headers: dict
-    :return: updated response headers
-    :rtype: dict
+    Args:
+        headers (dict): response headers
+
+    Returns:
+        dict: updated response headers
     """
 
     @wraps(f)
@@ -95,6 +93,9 @@ class RDMRecordResource(RecordResource):
             route("POST", routes["set-user-quota"], self.set_user_quota),
             route("GET", p(routes["item-revision-list"]), self.search_revisions),
             route("GET", p(routes["item-revision"]), self.read_revision),
+            route("POST", p(routes["request-deletion"]), self.request_deletion),
+            route("POST", p(routes["file-modification"]), self.file_modification),
+            route("POST", p(routes["quota-increase"]), self.quota_increase),
         ]
 
         return url_rules
@@ -117,7 +118,8 @@ class RDMRecordResource(RecordResource):
     def read_revision(self):
         """Read a specific revision of a record.
 
-        :param: include_previous: If True, return the precedent revision of the record of interest.
+        Args:
+            include_previous: If True, return the precedent revision of the record of interest.
         """
         item = self.service.read_revision(
             identity=g.identity,
@@ -211,6 +213,60 @@ class RDMRecordResource(RecordResource):
         )
 
         return item.to_dict(), 204
+
+    @request_headers
+    @request_view_args
+    @request_data
+    def request_deletion(self):
+        """Read the related review request."""
+        item = self.service.request_deletion(
+            g.identity,
+            resource_requestctx.view_args["pid_value"],
+            resource_requestctx.data,
+        )
+
+        resp_code = 201
+        if item.data["status"] == "accepted":
+            resp_code = 200
+            flash(
+                _(
+                    "Your record was deleted and from now on "
+                    "will resolve to this tombstone page."
+                ),
+                category="success",
+            )
+
+        return item.to_dict(), resp_code
+
+    @request_headers
+    @request_view_args
+    @request_data
+    def file_modification(self):
+        """Read the related review request."""
+        item = self.service.file_modification(
+            g.identity,
+            resource_requestctx.view_args["pid_value"],
+            resource_requestctx.data,
+        )
+
+        resp_code = 200
+
+        return item.to_dict(), resp_code
+
+    @request_headers
+    @request_view_args
+    @request_data
+    def quota_increase(self):
+        """Read the related review request."""
+        item = self.service.quota_increase(
+            g.identity,
+            resource_requestctx.view_args["pid_value"],
+            resource_requestctx.data,
+        )
+
+        resp_code = 200
+
+        return item.to_dict(), resp_code
 
     @request_headers
     @request_view_args

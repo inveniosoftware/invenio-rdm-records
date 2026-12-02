@@ -1,13 +1,13 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 import { connect } from "react-redux";
 import { deleteFile, importParentFiles, uploadFiles } from "../../state/actions";
 import { FileUploaderComponent } from "./FileUploader";
+import { showHideOverridable } from "react-invenio-forms";
 
 const mapStateToProps = (state) => {
   const { links, entries } = state.files;
@@ -33,7 +33,12 @@ const mapDispatchToProps = (dispatch) => ({
 export const FileUploader = connect(
   mapStateToProps,
   mapDispatchToProps
-)(FileUploaderComponent);
+)(
+  showHideOverridable(
+    "InvenioRdmRecords.DepositForm.FileUploader",
+    FileUploaderComponent
+  )
+);
 
 export { FileUploaderArea, FilesListTable } from "./FileUploaderArea";
 export { FileUploaderToolbar } from "./FileUploaderToolbar";

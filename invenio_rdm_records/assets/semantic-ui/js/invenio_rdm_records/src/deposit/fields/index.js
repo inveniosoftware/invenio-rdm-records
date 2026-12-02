@@ -1,14 +1,21 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 export { AccessRightField } from "./AccessField";
 export { DescriptionsField } from "./DescriptionsField";
 export { LanguagesField } from "./LanguagesField";
-export { CreatibutorsField } from "./CreatibutorsField";
+export { CopyrightsField } from "./CopyrightsField";
+export {
+  CreatibutorsField,
+  CREATIBUTORS_FILE_MODAL_ID,
+  CreatibutorsFileModal,
+  creatibutorFileFormatPropType,
+  jsonFileFormat,
+} from "./CreatibutorsField";
+export { CREATIBUTOR_TYPE } from "./CreatibutorsField/type";
 export { DatesField } from "./DatesField";
 export * from "./FileUploader";
 export { PIDField, IdentifiersField } from "./Identifiers";

@@ -1,9 +1,7 @@
-#
-# Copyright (C) 2023-2025 CERN.
-# Copyright (C) 2024 KTH Royal Institute of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2026 CERN.
+# SPDX-FileCopyrightText: 2024 KTH Royal Institute of Technology.
+# SPDX-FileCopyrightText: 2026 TU Wien.
+# SPDX-License-Identifier: MIT
 
 """Meeting custom fields.
 
@@ -18,15 +16,13 @@ Implements the following fields:
 - meeting.url
 """
 
-from functools import partial
-
 from invenio_i18n import lazy_gettext as _
 from invenio_records_resources.services.custom_fields import BaseCF
 from marshmallow import fields
 from marshmallow_utils.fields import IdentifierValueSet, SanitizedUnicode
 from marshmallow_utils.schemas import IdentifierSchema
 
-from ...services.schemas.metadata import _valid_url, record_identifiers_schemes
+from ...services.schemas.metadata import _valid_url, record_related_identifiers_schemes
 
 
 class MeetingCF(BaseCF):
@@ -48,8 +44,8 @@ class MeetingCF(BaseCF):
                 ),
                 "identifiers": IdentifierValueSet(
                     fields.Nested(
-                        partial(
-                            IdentifierSchema, allowed_schemes=record_identifiers_schemes
+                        IdentifierSchema(
+                            allowed_schemes=record_related_identifiers_schemes
                         )
                     )
                 ),

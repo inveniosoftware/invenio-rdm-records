@@ -1,11 +1,7 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021 CERN.
-# Copyright (C) 2021 TU Wien.
-# Copyright (C) 2021 Northwestern University.
-#
-# Invenio is free software; you can redistribute it and/or modify it
-# under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021 CERN.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2021 Northwestern University.
+# SPDX-License-Identifier: MIT
 
 """Test sharing of restricted records via secret links."""
 
@@ -15,6 +11,7 @@ import pytest
 from flask_principal import AnonymousIdentity, Identity, UserNeed
 from invenio_access.permissions import any_user, authenticated_user
 from invenio_db import db
+from invenio_drafts_resources.resources.records.errors import DraftNotCreatedError
 from invenio_records_resources.services.errors import (
     PermissionDeniedError,
     RecordPermissionDeniedError,
@@ -90,7 +87,7 @@ def test_permission_levels(service, restricted_record, identity_simple, client):
     # Deny anonymous to read restricted record and draft
     pytest.raises(RecordPermissionDeniedError, service.read, anon, id_)
     pytest.raises(PermissionDeniedError, service.files.list_files, anon, id_)
-    pytest.raises(PermissionDeniedError, service.read_draft, anon, id_)
+    pytest.raises(DraftNotCreatedError, service.read_draft, anon, id_)
     with pytest.raises(PermissionDeniedError):
         service.draft_files.list_files(anon, id_)
 
@@ -102,7 +99,7 @@ def test_permission_levels(service, restricted_record, identity_simple, client):
     service.files.list_files(anon, id_)
 
     # Deny anonymous with view link to read draft
-    pytest.raises(PermissionDeniedError, service.read_draft, anon, id_)
+    pytest.raises(DraftNotCreatedError, service.read_draft, anon, id_)
     with pytest.raises(PermissionDeniedError):
         service.draft_files.list_files(anon, id_)
 

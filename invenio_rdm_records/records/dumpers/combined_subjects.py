@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2024 Northwestern University.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2024 Northwestern University.
+# SPDX-License-Identifier: MIT
 
 """Search dumpers for combined subjects."""
 
@@ -28,9 +24,10 @@ class CombinedSubjectsDumperExt(SearchDumperExt):
     def __init__(self, splitchar=SPLITCHAR):
         """Constructor.
 
-        :param splitchar: string to use to combine scheme + subject.
-                          It must be identical to the splitchar value used in the
-                          CombinedTermsFacet.
+        Args:
+            splitchar: string to use to combine scheme + subject.
+                It must be identical to the splitchar value used in the
+                CombinedTermsFacet.
         """
         super().__init__()
         self._splitchar = splitchar

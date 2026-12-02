@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2022 Universität Hamburg.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2022 Universität Hamburg.
+# SPDX-License-Identifier: MIT
 
 from io import BytesIO
 from urllib.parse import quote
@@ -174,6 +170,16 @@ def test_iiif_info(
 def test_api_info_not_found(running_app, search_clear, client):
     response = client.get(f"/iiif/record:1234-abcd:notfound.png/info.json")
     assert response.status_code == 404
+
+
+def test_api_invalid_keys(running_app, search_clear, client):
+    # gives 0 colons instead of the 2 expected
+    response = client.get(f"/iiif/record;1234-abcd;notfound.png/info.json")
+    assert response.status_code == 400
+
+    # gives 1 colon instead of the 2 expected
+    response = client.get(f"/iiif/record:1234-abcd;notfound.png/info.json")
+    assert response.status_code == 400
 
 
 def test_iiif_base_restricted_files(

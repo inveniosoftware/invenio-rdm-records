@@ -1,10 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023 Northwestern University.
-# Copyright (C) 2024-2025 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2026 Northwestern University.
+# SPDX-FileCopyrightText: 2024-2025 CERN.
+# SPDX-License-Identifier: MIT
 
 """Resources serializers tests."""
 
@@ -61,7 +57,7 @@ def full_record_to_dict_signposting(full_record_to_dict, collections_size):
             "description": {
                 "en": "A description",
             },
-            "link": f"https://customlicense.org/licenses/by/{n + 1}.0/",
+            "link": f"https://customlicense.org/licenses/testé/{n + 1}.0/?testé=testé",
             "title": {
                 "en": "A custom license",
             },
@@ -99,7 +95,7 @@ def full_record_to_dict_signposting_collections_six(full_record_to_dict):
     return full_record_to_dict_signposting(full_record_to_dict, 6)
 
 
-def test_signposting_serializer_full(
+def test_signposting_lvl2_serializer_full(
     running_app, full_record_to_dict_signposting_collections_six
 ):
     expected = {
@@ -131,7 +127,8 @@ def test_signposting_serializer_full(
                     },
                     {
                         "href": "https://127.0.0.1:5000/api/records/12345-abcde",
-                        "type": 'application/ld+json;profile="https://datapackage.org/profiles/2.0/datapackage.json"',
+                        "type": "application/ld+json",
+                        "profile": "https://datapackage.org/profiles/2.0/datapackage.json",
                     },
                     {
                         "href": "https://127.0.0.1:5000/api/records/12345-abcde",
@@ -205,9 +202,15 @@ def test_signposting_serializer_full(
                     },
                 ],
                 "license": [
-                    {"href": "https://customlicense.org/licenses/by/1.0/"},
-                    {"href": "https://customlicense.org/licenses/by/2.0/"},
-                    {"href": "https://customlicense.org/licenses/by/3.0/"},
+                    {
+                        "href": "https://customlicense.org/licenses/test%C3%A9/1.0/?test%C3%A9=test%C3%A9"
+                    },
+                    {
+                        "href": "https://customlicense.org/licenses/test%C3%A9/2.0/?test%C3%A9=test%C3%A9"
+                    },
+                    {
+                        "href": "https://customlicense.org/licenses/test%C3%A9/3.0/?test%C3%A9=test%C3%A9"
+                    },
                     {"href": "https://creativecommons.org/licenses/by/4.0/legalcode"},
                     {"href": "https://creativecommons.org/licenses/by/5.0/legalcode"},
                     {"href": "https://creativecommons.org/licenses/by/6.0/legalcode"},
@@ -326,7 +329,7 @@ def test_signposting_lvl1_serializer_full_collections_size_ok(
         f'<{api_url}> ; rel="describedby" ; type="application/dcat+xml"',
         f'<{api_url}> ; rel="describedby" ; type="application/json"',
         f'<{api_url}> ; rel="describedby" ; type="application/ld+json"',
-        f'<{api_url}> ; rel="describedby" ; type="application/ld+json;profile="https://datapackage.org/profiles/2.0/datapackage.json""',
+        f'<{api_url}> ; rel="describedby" ; type="application/ld+json" ; profile="https://datapackage.org/profiles/2.0/datapackage.json"',
         f'<{api_url}> ; rel="describedby" ; type="application/marcxml+xml"',
         f'<{api_url}> ; rel="describedby" ; type="application/vnd.citationstyles.csl+json"',
         f'<{api_url}> ; rel="describedby" ; type="application/vnd.datacite.datacite+json"',
@@ -343,8 +346,8 @@ def test_signposting_lvl1_serializer_full_collections_size_ok(
         f'<{ui_url}/files/test%C3%A9_3.txt> ; rel="item" ; type="text/plain"',
         f'<{ui_url}/files/test%C3%A9_4.txt> ; rel="item" ; type="text/plain"',
         f'<{ui_url}/files/test%C3%A9_5.txt> ; rel="item" ; type="text/plain"',
-        '<https://customlicense.org/licenses/by/1.0/> ; rel="license"',
-        '<https://customlicense.org/licenses/by/2.0/> ; rel="license"',
+        '<https://customlicense.org/licenses/test%C3%A9/1.0/?test%C3%A9=test%C3%A9> ; rel="license"',
+        '<https://customlicense.org/licenses/test%C3%A9/2.0/?test%C3%A9=test%C3%A9> ; rel="license"',
         '<https://creativecommons.org/licenses/by/3.0/legalcode> ; rel="license"',
         '<https://creativecommons.org/licenses/by/4.0/legalcode> ; rel="license"',
         '<https://creativecommons.org/licenses/by/5.0/legalcode> ; rel="license"',
@@ -360,7 +363,7 @@ def test_signposting_lvl1_serializer_full_collections_size_ok(
     assert expected == serialized.split(" , ")
 
 
-def test_signposting_serializer_minimal(running_app, minimal_record_to_dict):
+def test_signposting_lvl2_serializer_minimal(running_app, minimal_record_to_dict):
     expected = {
         "linkset": [
             # Landing page Link Context Object
@@ -383,7 +386,8 @@ def test_signposting_serializer_minimal(running_app, minimal_record_to_dict):
                     },
                     {
                         "href": "https://127.0.0.1:5000/api/records/67890-fghij",
-                        "type": 'application/ld+json;profile="https://datapackage.org/profiles/2.0/datapackage.json"',
+                        "type": "application/ld+json",
+                        "profile": "https://datapackage.org/profiles/2.0/datapackage.json",
                     },
                     {
                         "href": "https://127.0.0.1:5000/api/records/67890-fghij",
@@ -464,7 +468,7 @@ def test_signposting_lvl1_serializer_minimal(running_app, minimal_record_to_dict
         f'<{api_url}> ; rel="describedby" ; type="application/dcat+xml"',
         f'<{api_url}> ; rel="describedby" ; type="application/json"',
         f'<{api_url}> ; rel="describedby" ; type="application/ld+json"',
-        f'<{api_url}> ; rel="describedby" ; type="application/ld+json;profile="https://datapackage.org/profiles/2.0/datapackage.json""',
+        f'<{api_url}> ; rel="describedby" ; type="application/ld+json" ; profile="https://datapackage.org/profiles/2.0/datapackage.json"',
         f'<{api_url}> ; rel="describedby" ; type="application/marcxml+xml"',
         f'<{api_url}> ; rel="describedby" ; type="application/vnd.citationstyles.csl+json"',
         f'<{api_url}> ; rel="describedby" ; type="application/vnd.datacite.datacite+json"',

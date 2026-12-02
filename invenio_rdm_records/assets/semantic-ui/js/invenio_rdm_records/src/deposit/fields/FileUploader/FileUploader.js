@@ -1,12 +1,11 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2025 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-// Copyright (C)      2022 Graz University of Technology.
-// Copyright (C)      2022 TU Wien.
-// Copyright (C) 2024-2025 KTH Royal Institute of Technology.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2026 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-FileCopyrightText: 2022 Graz University of Technology.
+ * SPDX-FileCopyrightText: 2022 TU Wien.
+ * SPDX-FileCopyrightText: 2024-2026 KTH Royal Institute of Technology.
+ * SPDX-License-Identifier: MIT
+ */
 
 import { i18next } from "@translations/invenio_rdm_records/i18next";
 import { useFormikContext } from "formik";
@@ -14,12 +13,15 @@ import _get from "lodash/get";
 import _isEmpty from "lodash/isEmpty";
 import _map from "lodash/map";
 import PropTypes from "prop-types";
-import React, { useState } from "react";
+import { useState } from "react";
 import { Button, Grid, Icon, Message, Modal } from "semantic-ui-react";
 import { UploadState } from "../../state/reducers/files";
-import { NewVersionButton } from "../../controls/NewVersionButton";
 import { FileUploaderArea } from "./FileUploaderArea";
 import { FileUploaderToolbar } from "./FileUploaderToolbar";
+import { NewVersionButton } from "../../controls/NewVersionButton";
+import { EditFilesAccordion } from "./EditFilesAccordion";
+import { QuotaManager } from "./QuotaManager/QuotaManager";
+import { useQuotaManager } from "./QuotaManager/useQuotaManager";
 import { humanReadableBytes } from "react-invenio-forms";
 import Overridable from "react-overridable";
 import { getFilesList } from "./utils";
@@ -27,24 +29,39 @@ import { getFilesList } from "./utils";
 // NOTE: This component has to be a function component to allow
 //       the `useFormikContext` hook.
 export const FileUploaderComponent = ({
-  config,
-  files,
-  isDraftRecord,
-  hasParentRecord,
-  quota,
-  permissions,
-  record,
+  config = undefined,
+  files = undefined,
+  isDraftRecord = true,
+  hasParentRecord = false,
+  quota = {
+    maxFiles: 5,
+    maxStorage: 10 ** 10,
+  },
+  permissions = undefined,
+  record = undefined,
   uploadFiles,
   deleteFile,
   importParentFiles,
-  importButtonIcon,
-  importButtonText,
-  isFileImportInProgress,
-  decimalSizeDisplay,
-  filesLocked,
-  allowEmptyFiles,
-  ...uiProps
+  importButtonIcon = "sync",
+  importButtonText = i18next.t("Import files"),
+  isFileImportInProgress = false,
+  decimalSizeDisplay = true,
+  filesLocked = false,
+  allowEmptyFiles = true,
+  fileModification = {},
+  dragText = i18next.t("Drag and drop files"),
+  uploadButtonIcon = "upload",
+  uploadButtonText = i18next.t("Upload files"),
+  fileActions = undefined,
+  ...restProps
 }) => {
+  const uiProps = {
+    ...restProps,
+    dragText,
+    uploadButtonIcon,
+    uploadButtonText,
+    fileActions,
+  };
   // We extract the working copy of the draft stored as `values` in formik
   const { values: formikDraft, errors, initialErrors } = useFormikContext();
   const { filesList, filesNamesSet, filesSize } = getFilesList(files);
@@ -54,6 +71,13 @@ export const FileUploaderComponent = ({
 
   const filesEnabled = _get(formikDraft, "files.enabled", false);
   const [warningMsg, setWarningMsg] = useState();
+  const {
+    additionalQuota,
+    quotaInGB,
+    setAdditionalQuota,
+    showQuotaSection,
+    toggleQuotaSection,
+  } = useQuotaManager(quota, filesSize);
   const lockFileUploader = !isDraftRecord && filesLocked;
   const dropzoneParams = {
     preventDropOnDocument: true,
@@ -172,9 +196,10 @@ export const FileUploaderComponent = ({
 
   const displayImportBtn =
     filesEnabled && isDraftRecord && hasParentRecord && !filesList.length;
+
   return (
     <Overridable
-      id="ReactInvenioDeposit.FileUploader.layout"
+      id="InvenioRdmRecords.DepositForm.FileUploader.Container"
       config={config}
       files={files}
       isDraftRecord={isDraftRecord}
@@ -202,7 +227,7 @@ export const FileUploaderComponent = ({
     >
       <>
         <Grid className="file-uploader">
-          <Grid.Row className="pt-10 pb-5">
+          <Grid.Row className="pt-5 pb-10">
             {!lockFileUploader && (
               <FileUploaderToolbar
                 {...uiProps}
@@ -212,11 +237,13 @@ export const FileUploaderComponent = ({
                 filesSize={filesSize}
                 quota={quota}
                 decimalSizeDisplay={decimalSizeDisplay}
+                additionalQuota={additionalQuota}
+                toggleQuotaSection={toggleQuotaSection}
               />
             )}
           </Grid.Row>
           <Overridable
-            id="ReactInvenioDeposit.FileUploader.ImportButton.container"
+            id="InvenioRdmRecords.DepositForm.FileUploader.ImportButton"
             importButtonIcon={importButtonIcon}
             importButtonText={importButtonText}
             importParentFiles={importParentFiles}
@@ -225,7 +252,7 @@ export const FileUploaderComponent = ({
             {...uiProps}
           >
             {displayImportBtn && (
-              <Grid.Row className="pb-5 pt-5">
+              <Grid.Row className="pt-5 pb-5">
                 <Grid.Column width={16}>
                   <Message visible info>
                     <div className="right-floated display-inline-block">
@@ -250,8 +277,21 @@ export const FileUploaderComponent = ({
             )}
           </Overridable>
 
+          {showQuotaSection && (
+            <Grid.Row className="pt-0">
+              <QuotaManager
+                draft={formikDraft}
+                quota={quotaInGB}
+                decimalSizeDisplay={decimalSizeDisplay}
+                toggleQuotaSection={toggleQuotaSection}
+                additionalQuota={additionalQuota}
+                setAdditionalQuota={setAdditionalQuota}
+              />
+            </Grid.Row>
+          )}
+
           <Overridable
-            id="ReactInvenioDeposit.FileUploader.FileUploaderArea.container"
+            id="InvenioRdmRecords.DepositForm.FileUploader.UploadArea"
             filesList={filesList}
             dropzoneParams={dropzoneParams}
             filesLocked={lockFileUploader}
@@ -278,7 +318,7 @@ export const FileUploaderComponent = ({
           </Overridable>
 
           <Overridable
-            id="ReactInvenioDeposit.FileUploader.NewVersionButton.container"
+            id="InvenioRdmRecords.DepositForm.FileUploader.NewVersionButton"
             isDraftRecord={isDraftRecord}
             draft={formikDraft}
             filesLocked={lockFileUploader}
@@ -300,7 +340,20 @@ export const FileUploaderComponent = ({
                 </Grid.Column>
               </Grid.Row>
             ) : (
-              filesLocked && (
+              filesLocked &&
+              (fileModification.enabled && fileModification.valid_user ? (
+                <Grid.Row className="file-upload-note pt-5">
+                  <Grid.Column width={16}>
+                    <EditFilesAccordion
+                      record={record}
+                      permissions={permissions}
+                      fileModification={fileModification}
+                      draft={formikDraft}
+                      allowExternalDoiVersions={config.allow_external_doi_versions}
+                    />
+                  </Grid.Column>
+                </Grid.Row>
+              ) : (
                 <Grid.Row className="file-upload-note pt-5">
                   <Grid.Column width={16}>
                     <Message info>
@@ -309,8 +362,9 @@ export const FileUploaderComponent = ({
                         onError={() => {}}
                         className="right-floated"
                         disabled={!permissions.can_new_version}
+                        allowExternalDoiVersions={config.allow_external_doi_versions}
                       />
-                      <p className="mt-5 display-inline-block">
+                      <p className="display-inline-block mt-5">
                         <Icon name="info circle" size="large" />
                         {i18next.t(
                           "You must create a new version to add, modify or delete files."
@@ -319,12 +373,12 @@ export const FileUploaderComponent = ({
                     </Message>
                   </Grid.Column>
                 </Grid.Row>
-              )
+              ))
             )}
           </Overridable>
         </Grid>
         <Overridable
-          id="ReactInvenioDeposit.FileUploader.Modal.container"
+          id="InvenioRdmRecords.DepositForm.FileUploader.Modal"
           warningMsg={warningMsg}
           setWarningMsg={setWarningMsg}
           {...uiProps}
@@ -349,6 +403,7 @@ const fileDetailsShape = PropTypes.objectOf(
     progressPercentage: PropTypes.number,
     checksum: PropTypes.string,
     links: PropTypes.object,
+    mimetype: PropTypes.string,
     cancelUploadFn: PropTypes.func,
     state: PropTypes.oneOf(Object.values(UploadState)),
     enabled: PropTypes.bool,
@@ -364,6 +419,7 @@ FileUploaderComponent.propTypes = {
   quota: PropTypes.shape({
     maxStorage: PropTypes.number,
     maxFiles: PropTypes.number,
+    quotaIncrease: PropTypes.object,
   }),
   record: PropTypes.object,
   uploadButtonIcon: PropTypes.string,
@@ -378,26 +434,6 @@ FileUploaderComponent.propTypes = {
   filesLocked: PropTypes.bool,
   permissions: PropTypes.object,
   allowEmptyFiles: PropTypes.bool,
-};
-
-FileUploaderComponent.defaultProps = {
-  permissions: undefined,
-  config: undefined,
-  files: undefined,
-  record: undefined,
-  isFileImportInProgress: false,
-  dragText: i18next.t("Drag and drop files"),
-  isDraftRecord: true,
-  hasParentRecord: false,
-  quota: {
-    maxFiles: 5,
-    maxStorage: 10 ** 10,
-  },
-  uploadButtonIcon: "upload",
-  uploadButtonText: i18next.t("Upload files"),
-  importButtonIcon: "sync",
-  importButtonText: i18next.t("Import files"),
-  decimalSizeDisplay: true,
-  filesLocked: false,
-  allowEmptyFiles: true,
+  fileModification: PropTypes.object,
+  fileActions: PropTypes.func,
 };

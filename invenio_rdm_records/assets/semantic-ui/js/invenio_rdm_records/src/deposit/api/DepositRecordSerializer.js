@@ -1,9 +1,9 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2025 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2025 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-FileCopyrightText: 2026 KTH Royal Institute of Technology.
+ * SPDX-License-Identifier: MIT
+ */
 
 import _cloneDeep from "lodash/cloneDeep";
 import _defaults from "lodash/defaults";
@@ -267,6 +267,9 @@ export class RDMDepositRecordSerializer extends DepositRecordSerializer {
         serializedDefault: {},
         vocabularyFields: this.customFieldVocabularies,
       }),
+      review: new Field({
+        fieldpath: "review",
+      }),
     };
   }
 
@@ -326,6 +329,7 @@ export class RDMDepositRecordSerializer extends DepositRecordSerializer {
       "created",
       "updated",
       "revision_id",
+      "review",
     ]);
 
     // FIXME: move logic in a more sophisticated PIDField that allows empty values
@@ -369,12 +373,13 @@ export class RDMDepositRecordSerializer extends DepositRecordSerializer {
     //                 Form/Error UX is tackled in next sprint and this is good
     //                 enough for now.
     for (const e of errors) {
-      if ("severity" in e && "severity" in e) {
+      if ("severity" in e) {
         // New error format with severity and description
         _set(deserializedErrors, e.field, {
           message: e.messages.join(" "),
           severity: e.severity, // severity level of the error
           description: e.description, // additional information about the rule that generated the error
+          ...(e.icon && { icon: e.icon }), // the custom icon for this error, if any
         });
       } else {
         // Backward compatibility with old error format, including just the error string

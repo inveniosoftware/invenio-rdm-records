@@ -1,9 +1,8 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2025 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2025 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 import _isEmpty from "lodash/isEmpty";
 import _ from "lodash";
@@ -16,6 +15,7 @@ import {
   DRAFT_FETCHED,
   DRAFT_HAS_VALIDATION_ERRORS,
   DRAFT_PREVIEW_FAILED,
+  DRAFT_PREVIEW_FAILED_WITH_VALIDATION_ERRORS,
   DRAFT_PREVIEW_STARTED,
   DRAFT_PUBLISH_FAILED,
   DRAFT_PUBLISH_FAILED_WITH_VALIDATION_ERRORS,
@@ -63,7 +63,7 @@ export const saveDraftWithUrlUpdate = async (draft, draftsService) => {
   return response;
 };
 
-function _hasValidationErrorsWithSeverityError(errors) {
+export function hasValidationErrorsWithSeverityError(errors) {
   if (typeof errors === "object") {
     if (
       Object.hasOwn(errors, "message") &&
@@ -76,7 +76,7 @@ function _hasValidationErrorsWithSeverityError(errors) {
     }
     for (const key of Object.keys(errors)) {
       if (key !== "message" && key !== "severity" && key !== "description") {
-        return _hasValidationErrorsWithSeverityError(errors[key]);
+        return hasValidationErrorsWithSeverityError(errors[key]);
       }
     }
   } else {
@@ -110,7 +110,7 @@ async function _saveDraft(
   }
 
   const draftHasValidationErrors = showOnlyValidationErrorsWithSeverityError
-    ? _hasValidationErrorsWithSeverityError(response.errors)
+    ? hasValidationErrorsWithSeverityError(response.errors)
     : !_isEmpty(response.errors);
   const draftValidationErrorResponse = draftHasValidationErrors ? response : {};
 
@@ -278,7 +278,7 @@ export const preview = (draft) => {
       depositState: getState().deposit,
       dispatchFn: dispatch,
       failType: DRAFT_PREVIEW_FAILED,
-      partialValidationActionType: DRAFT_HAS_VALIDATION_ERRORS,
+      partialValidationActionType: DRAFT_PREVIEW_FAILED_WITH_VALIDATION_ERRORS,
       // Users should be able to preview a record with validation warnings.
       showOnlyValidationErrorsWithSeverityError: true,
     });

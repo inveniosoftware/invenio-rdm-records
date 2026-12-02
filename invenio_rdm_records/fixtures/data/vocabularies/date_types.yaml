@@ -5,7 +5,9 @@
     en: Accepted
     sv: Accepterad
     de: Angenommen
+    es: Aceptado
     cs: Přijato
+    ar: مقبول
 - id: available
   props:
     datacite: Available
@@ -13,7 +15,9 @@
     en: Available
     sv: Tillgänglig
     de: Verfügbar
+    es: Disponible
     cs: Dostupné
+    ar: متاح
 - id: collected
   props:
     datacite: Collected
@@ -21,7 +25,9 @@
     en: Collected
     sv: Samlade
     de: Gesammelt
+    es: Recolectado
     cs: Sebrané
+    ar: مجمّع
 - id: copyrighted
   props:
     datacite: Copyrighted
@@ -29,7 +35,9 @@
     en: Copyrighted
     sv: Upphovsrättsligt skyddad
     de: Mit Copyright versehen
+    es: Protegido por derechos de autor
     cs: Copyright udělen
+    ar: حقوق الطبع والنشر محفوظة
 - id: created
   props:
     datacite: Created
@@ -37,7 +45,9 @@
     en: Created
     sv: Skapad
     de: Erstellt
+    es: Creado
     cs: Vytvořeno
+    ar: مُنْشَأ
 - id: issued
   props:
     datacite: Issued
@@ -45,7 +55,9 @@
     en: Issued
     sv: Utfärdad
     de: Veröffentlicht
+    es: Publicado
     cs: Vydáno
+    ar: منشور
 - id: other
   props:
     datacite: Other
@@ -53,7 +65,9 @@
     en: Other
     sv: Övrig
     de: Sonstiges
+    es: Otro
     cs: Jiné
+    ar: آخر
 - id: submitted
   props:
     datacite: Submitted
@@ -61,7 +75,9 @@
     en: Submitted
     sv: Inskickad
     de: Eingereicht
+    es: Enviado
     cs: Odesláno
+    ar: تمّ تقديمه
 - id: updated
   props:
     datacite: Updated
@@ -69,7 +85,9 @@
     en: Updated
     sv: Uppdaterad
     de: Aktualisiert
+    es: Actualizado
     cs: Aktualizováno
+    ar: محيّن
 - id: valid
   props:
     datacite: Valid
@@ -77,7 +95,9 @@
     en: Valid
     sv: Giltig
     de: Gültig
+    es: Válido
     cs: Platnost
+    ar: صالح
 - id: withdrawn
   props:
     datacite: Withdrawn
@@ -85,4 +105,13 @@
     en: Withdrawn
     sv: Tillbakadragen
     de: Zurückgezogen
+    es: Retirado
     cs: Stáhnuto
+    ar: ألغي
+- id: coverage
+  props:
+    datacite: Coverage
+  title:
+    en: Coverage
+    sv: Täckning
+    de: Behandelter Zeitraum

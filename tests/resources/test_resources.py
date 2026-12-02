@@ -1,11 +1,9 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020 CERN.
-# Copyright (C) 2020 Northwestern University.
-# Copyright (C) 2021 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2025-2026 Graz University of Technology.
+# SPDX-FileCopyrightText: 2026 Istituto Nazionale di Geofisica e Vulcanologia.
+# SPDX-License-Identifier: MIT
 
 """Module tests."""
 
@@ -218,6 +216,53 @@ def test_update_draft(
     assert update_response.json["metadata"]["title"] == edited_title
     assert update_response.json["id"] == recid
     _validate_access(update_response.json, minimal_record)
+
+
+def test_create_and_update_draft_with_multiple_geometries(
+    running_app, client_with_login, minimal_record, headers, search_clear
+):
+    """Test creating and updating a draft with multiple geometries."""
+    client = client_with_login
+
+    minimal_record["metadata"]["locations"] = {
+        "features": [
+            {
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [10.2, 5.0],
+                }
+            },
+            {
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [5.1, 1.23],
+                }
+            },
+        ]
+    }
+
+    response = client.post(
+        "/records",
+        data=json.dumps(minimal_record),
+        headers=headers,
+    )
+
+    assert response.status_code == 201
+    assert len(response.json["metadata"]["locations"]["features"]) == 2
+
+    recid = response.json["id"]
+
+    minimal_record["metadata"]["title"] = "Edited title"
+
+    response = client.put(
+        f"/records/{recid}/draft",
+        data=json.dumps(minimal_record),
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json["metadata"]["title"] == "Edited title"
+    assert len(response.json["metadata"]["locations"]["features"]) == 2
 
 
 def test_update_partial_draft(
@@ -613,7 +658,7 @@ def test_link_creation(
 ):
     """Test the creation of secret links."""
     client = client_with_login
-    in_10_days = datetime.utcnow() + timedelta(days=10)
+    in_10_days = datetime.now(timezone.utc) + timedelta(days=10)
     in_10_days_str = in_10_days.strftime("%Y-%m-%d")
 
     # Create and publish a draft
@@ -729,11 +774,11 @@ def test_link_update(
     """Test the deletion of a secret link."""
     client = client_with_login
     # Note, we test with and without timezone aware timestamps.
-    in_10_days = datetime.utcnow() + timedelta(days=10)
-    in_10_days_str = in_10_days.replace(tzinfo=timezone.utc).strftime("%Y-%m-%d")
-    in_20_days = arrow.utcnow() + timedelta(days=20)
+    in_10_days = datetime.now(timezone.utc) + timedelta(days=10)
+    in_10_days_str = in_10_days.strftime("%Y-%m-%d")
+    in_20_days = datetime.now(timezone.utc) + timedelta(days=20)
     in_20_days_str = in_20_days.strftime("%Y-%m-%d")
-    _10_days_ago = datetime.utcnow() - timedelta(days=10)
+    _10_days_ago = datetime.now(timezone.utc) - timedelta(days=10)
     _10_days_ago_str = _10_days_ago.strftime("%Y-%m-%d")
 
     # Create and publish a draft

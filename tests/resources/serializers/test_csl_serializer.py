@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021-2024 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021-2024 CERN.
+# SPDX-License-Identifier: MIT
 
 """Resources serializers tests."""
 
@@ -19,6 +15,20 @@ from invenio_rdm_records.resources.serializers import (
 )
 from invenio_rdm_records.resources.serializers.csl import get_citation_string
 from invenio_rdm_records.resources.serializers.csl.schema import CSLJSONSchema
+
+
+def test_string_citation_serializer(running_app, full_record_to_dict):
+    serializer = StringCitationSerializer(
+        url_args_retriever=("modern-language-association", "en-US")
+    )
+
+    result = serializer.serialize_object(full_record_to_dict)
+
+    expected = (
+        "Nielsen, L. H., and B. Tom. InvenioRDM. Version v1.0, InvenioRDM, 2018–Sept. 2020, "
+        "https://handle.test.datacite.org/10.1234/inveniordm.1234."
+    )
+    assert expected == result
 
 
 def test_csl_json_serializer(running_app, full_record_to_dict):
@@ -72,8 +82,11 @@ def test_citation_string_serializer_records_list(
     for _ in range(3):
         draft = service.create(superuser_identity, minimal_record)
         record = service.publish(superuser_identity, draft.id)
+        dumped = CSLJSONSchema().dump(record)
+        dumped["_extras"] = {"links": record.links}
+
         expected_record_data = get_citation_string(
-            CSLJSONSchema().dump(record),
+            dumped,
             record.id,
             locale=default_locale,
             style=get_style_filepath(default_style),
@@ -137,8 +150,10 @@ def test_citation_string_serializer_record(
 
         if expected_status == 200:
             assert response.headers["content-type"] == "text/plain"
+            dumped = CSLJSONSchema().dump(record)
+            dumped["_extras"] = {"links": record.links}
             expected_data = get_citation_string(
-                CSLJSONSchema().dump(record),
+                dumped,
                 _id,
                 locale=expected_locale,
                 style=get_style_filepath(expected_style),

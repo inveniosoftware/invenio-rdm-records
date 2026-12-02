@@ -1,0 +1,19 @@
+{#
+  SPDX-FileCopyrightText: 2026 CERN.
+  SPDX-License-Identifier: MIT
+#}
+
+{%- extends config.ACCOUNTS_SETTINGS_TEMPLATE %}
+
+{% set panel_title = _('Storage') %}
+{% set panel_icon = 'hdd icon' %}
+
+
+{% block settings_form %}
+<div id="storage-overview-root" data-storage='{{ storage | tojson }}'>
+</div>
+{% endblock %}
+{% block javascript %}
+  {{ super() }}
+  {{ webpack['storage-overview.js'] }}
+{% endblock %}

@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021 CERN.
+# SPDX-License-Identifier: MIT
 
 """CSL JSON and  citation string serializers for Invenio RDM Records."""
 
@@ -55,13 +51,37 @@ def get_citation_string(json, id, style, locale):
         text = re.sub(r"\.\.+", ".", text)
         return text
 
+    def _replace_doi_link(text, doi, new_doi_link):
+        """Replace the citation DOI link with the correct one.
+
+        Citation styles that generate a DOI URL in their citation generate it with the
+        form: "https://doi.org/<prefix>/<suffix>". However, when using a
+        Datacite test account (i.e. when `DATACITE_TEST_MODE = True`) and
+        potentially when using other providers' test accounts, the actual DOI URL is
+        of a different form: "https://handle.test.datacite.org/<prefix>/<suffix> as of
+        writing. By relying on a passed DOI URL instead, we can make sure the
+        correct URL is used. The DOI url is passed in the namespaced entry
+        json["_extras"]["links"]["doi"].
+        """
+        if doi and new_doi_link:
+            return text.replace(f"https://doi.org/{doi}", new_doi_link)
+        else:
+            return text
+
+    extras = json.pop("_extras", {})
     source = CiteProcJSON([json])
     citation_style = CitationStylesStyle(validate=False, style=style, locale=locale)
     bib = CitationStylesBibliography(citation_style, source, formatter.plain)
     citation = Citation([CitationItem(id)])
     bib.register(citation)
 
-    return _clean_result(str(bib.bibliography()[0]))
+    citation_raw = str(bib.bibliography()[0])
+    citation_doi_replaced = _replace_doi_link(
+        citation_raw,
+        json.get("DOI"),
+        extras.get("links", {}).get("doi"),
+    )
+    return _clean_result(citation_doi_replaced)
 
 
 def get_style_location(style):
@@ -80,11 +100,11 @@ class StringCitationSerializer(MarshmallowSerializer):
     we need a CSL-JSON serialized version of it.
     """
 
-    _default_style = "harvard1"
+    _default_style = "harvard-cite-them-right"
     """The `citeproc-py` library supports by default the 'harvard1' style."""
 
     _default_locale = "en-US"
-    """The `citeproc-py` library supports by default the 'harvard1' style."""
+    """The `citeproc-py` library supports by default the 'en-US' locale."""
 
     _user_args = {
         "style": fields.Str(load_default=_default_style),
@@ -98,8 +118,9 @@ class StringCitationSerializer(MarshmallowSerializer):
     def __init__(self, url_args_retriever, **options):
         """Constructor.
 
-        :param url_args_retriever: callable func or object that return the
-                                   style and locale URL args
+        Args:
+            url_args_retriever: callable func or object that return the
+                style and locale URL args
         """
         super().__init__(
             format_serializer_cls=JSONSerializer,
@@ -113,30 +134,35 @@ class StringCitationSerializer(MarshmallowSerializer):
         self.url_args_retriever = url_args_retriever
 
     def serialize_object(self, record):
-        """Serialize a single record.
+        """Serialize the output of a RecordItem.to_dict() to a citation string.
 
-        :param record: Record instance.
+        Args:
+            record: dict from RecordItem.to_dict().
         """
         style, locale = (
             self.url_args_retriever()
             if callable(self.url_args_retriever)
             else self.url_args_retriever
         )
-
         # set defaults if params are not provided
         style = style or self._default_style
         locale = locale or self._default_locale
 
         style_filepath = get_style_location(style)
 
-        return get_citation_string(
-            self.dump_obj(record), record["id"], style_filepath, locale
-        )
+        # Pass the record links under _extras namespace
+        # so that DOI link can be replaced
+        record_dumped = self.dump_obj(record)
+        record_dumped.setdefault("_extras", {})
+        record_dumped["_extras"]["links"] = record.get("links", {})
+
+        return get_citation_string(record_dumped, record["id"], style_filepath, locale)
 
     def serialize_object_list(self, records):
         """Serialize a list of records.
 
-        :param records: List of records instance.
+        Args:
+            records: List of records instance.
         """
         return "\n".join(
             [self.serialize_object(rec) for rec in records["hits"]["hits"]]

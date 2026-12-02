@@ -1,25 +1,28 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2025 CERN.
-// Copyright (C)      2025 CESNET.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2025 CERN.
+ * SPDX-FileCopyrightText: 2025 CESNET.
+ * SPDX-FileCopyrightText: 2025-2026 KTH Royal Institute of Technology.
+ * SPDX-License-Identifier: MIT
+ */
 
-import React, { useState } from "react";
+import { useMemo, useCallback, useEffect, useState } from "react";
 import Uppy from "@uppy/core";
 import { Dashboard } from "@uppy/react";
 import ImageEditor from "@uppy/image-editor";
 import { useFormikContext } from "formik";
 import _get from "lodash/get";
 import PropTypes from "prop-types";
-import { Grid, Message, Icon, Button } from "semantic-ui-react";
+import { Button, Dimmer, Grid, Icon, Message } from "semantic-ui-react";
 import Overridable from "react-overridable";
 import RDMUppyUploaderPlugin from "./RDMUppyUploaderPlugin";
 import { NewVersionButton } from "../../controls/NewVersionButton";
 import { UploadState } from "../../state/reducers/files";
 import { i18next } from "@translations/invenio_rdm_records/i18next";
 import { getFilesList, FilesListTable, FileUploaderToolbar } from "../FileUploader";
+import { QuotaManager } from "../FileUploader/QuotaManager/QuotaManager";
+import { useQuotaManager } from "../FileUploader/QuotaManager/useQuotaManager";
 import { useUppyLocale } from "./locale";
+import { humanReadableBytes } from "react-invenio-forms";
 
 const defaultDashboardProps = {
   showRemoveButtonAfterComplete: false,
@@ -36,14 +39,113 @@ const defaultDashboardProps = {
   autoOpenFileEditor: false,
 };
 
-export const UppyUploaderComponent = ({
-  config,
-  files,
-  isDraftRecord,
-  hasParentRecord,
+const normalizeFileName = (name) =>
+  typeof name === "string" ? name.normalize?.() ?? name : name;
+
+const defaultOnBeforeFileAdded = (currentFile, currentFiles = {}) =>
+  !Object.hasOwn(currentFiles, currentFile.id);
+
+const createDuplicateFileChecker = (uppy, filesList) => {
+  return (file, files) => {
+    const normalizedName = normalizeFileName(file.name);
+    if (!normalizedName) {
+      return defaultOnBeforeFileAdded(file, files);
+    }
+
+    const alreadyUploaded = filesList.some((item) => {
+      const existingName = normalizeFileName(item.name);
+      return existingName === normalizedName && !item.uploadState.isFailed;
+    });
+
+    if (!alreadyUploaded) {
+      return defaultOnBeforeFileAdded(file, files);
+    }
+
+    uppy.info(
+      i18next.t("{{filename}} is already part of this upload.", {
+        filename: file.name,
+      }),
+      "warning"
+    );
+    // See https://uppy.io/docs/uppy/#onbeforefileaddedfile-files
+    return false;
+  };
+};
+
+export const createFileValidator = (
+  uppy,
+  filesList,
+  filesSize,
   quota,
-  permissions,
-  record,
+  decimalSizeDisplay
+) => {
+  const duplicateFileChecker = createDuplicateFileChecker(uppy, filesList);
+
+  return (file, files) => {
+    const uppyFilesSize = Object.values(files).reduce(
+      (totalSize, uppyFile) => (totalSize += uppyFile.size),
+      0
+    );
+    const wouldBeTotalFiles = filesList.length + Object.keys(files).length + 1;
+    const wouldBeTotalSize = filesSize + uppyFilesSize + file.size;
+
+    if (wouldBeTotalFiles > quota.maxFiles) {
+      uppy.info(
+        i18next.t(
+          "Uploading this file would result in {{total}} files (max. {{maxFiles}}).",
+          {
+            total: wouldBeTotalFiles,
+            maxFiles: quota.maxFiles,
+          }
+        ),
+        "warning"
+      );
+      return false;
+    }
+
+    if (wouldBeTotalSize > quota.maxStorage) {
+      uppy.info(
+        i18next.t(
+          "Uploading this file would result in {{total}} of used storage (max. {{limit}}).",
+          {
+            total: humanReadableBytes(wouldBeTotalSize, decimalSizeDisplay),
+            limit: humanReadableBytes(quota.maxStorage, decimalSizeDisplay),
+          }
+        ),
+        "warning"
+      );
+      return false;
+    }
+
+    if (quota.maxFileSize && file.size > quota.maxFileSize) {
+      uppy.info(
+        i18next.t(
+          "Uploading this file would exceed the maximum file size of {{limit}}.",
+          {
+            limit: humanReadableBytes(quota.maxFileSize, decimalSizeDisplay),
+          }
+        ),
+        "warning"
+      );
+      return false;
+    }
+
+    return duplicateFileChecker(file, files);
+  };
+};
+
+export const UppyUploaderComponent = ({
+  config = undefined,
+  files = undefined,
+  isDraftRecord = true,
+  hasParentRecord = false,
+  quota = {
+    maxFiles: 5,
+    maxStorage: 10 ** 10,
+    maxFileSize: undefined,
+  },
+  permissions = undefined,
+  record = undefined,
   initializeFileUpload,
   finalizeUpload,
   deleteFile,
@@ -51,28 +153,38 @@ export const UppyUploaderComponent = ({
   saveAndFetchDraft,
   setUploadProgress,
   importParentFiles,
-  importButtonIcon,
-  importButtonText,
-  isFileImportInProgress,
-  fileUploadConcurrency,
-  decimalSizeDisplay,
-  filesLocked,
-  allowEmptyFiles,
-  ...uiProps
+  importButtonIcon = "sync",
+  importButtonText = i18next.t("Import files"),
+  isFileImportInProgress = false,
+  fileUploadConcurrency = 3,
+  decimalSizeDisplay = true,
+  filesLocked = false,
+  allowEmptyFiles = true,
+  fileActions = undefined,
+  ...restProps
 }) => {
+  const uiProps = { ...restProps, fileActions };
   // We extract the working copy of the draft stored as `values` in formik
   const { values: formikDraft, errors, initialErrors } = useFormikContext();
-  const { filesList } = getFilesList(files);
+  const { filesList } = getFilesList(files ?? {});
   const hasError = (errors.files || initialErrors?.files) && files;
   const locale = useUppyLocale();
   const filesEnabled = _get(formikDraft, "files.enabled", false);
   const filesSize = filesList.reduce((totalSize, file) => (totalSize += file.size), 0);
+  const {
+    additionalQuota,
+    quotaInGB,
+    setAdditionalQuota,
+    showQuotaSection,
+    toggleQuotaSection,
+  } = useQuotaManager(quota, filesSize);
   const lockFileUploader = !isDraftRecord && filesLocked;
   const filesLeft = filesList.length < quota.maxFiles;
+  const storageLeft = filesSize < quota.maxStorage;
   const displayImportBtn =
     filesEnabled && isDraftRecord && hasParentRecord && !filesList.length;
 
-  const transfersConfig = React.useMemo(() => {
+  const transfersConfig = useMemo(() => {
     const {
       transfer_types: transferType,
       enabled_transfer_types: enabledTypes,
@@ -85,16 +197,17 @@ export const UppyUploaderComponent = ({
     };
   }, [config]);
 
-  const restrictions = React.useMemo(
+  const restrictions = useMemo(
     () => ({
       minFileSize: allowEmptyFiles ? 0 : 1,
-      maxNumberOfFiles: quota.maxFiles - filesList.length,
-      maxTotalFileSize: quota.maxStorage - filesSize,
+      maxNumberOfFiles: Math.max(0, quota.maxFiles - filesList.length),
+      maxTotalFileSize: Math.max(0, quota.maxStorage - filesSize),
+      maxFileSize: quota.maxFileSize,
     }),
     [allowEmptyFiles, quota, filesList, filesSize]
   );
 
-  const isTransferSupported = React.useCallback(
+  const isTransferSupported = useCallback(
     (transferType) => transfersConfig.enabledTypes.includes(transferType),
     [transfersConfig]
   );
@@ -123,7 +236,18 @@ export const UppyUploaderComponent = ({
       .use(ImageEditor)
   );
 
-  React.useEffect(() => {
+  useEffect(() => {
+    return () => {
+      // https://uppy.io/blog/2017/05/0.16/#dom-element-in-target-option-uppyclose-for-tearing-down-an-uppy-instance
+      uppy.close();
+    };
+  }, [uppy]);
+
+  useEffect(() => {
+    uppy.setOptions({ restrictions });
+  }, [uppy, restrictions]);
+
+  useEffect(() => {
     const uploaderPlugin = uppy.getPlugin("RDMUppyUploaderPlugin");
     if (uploaderPlugin) {
       // Synchronize uploader state with current formik state
@@ -131,22 +255,38 @@ export const UppyUploaderComponent = ({
     }
   }, [uppy, formikDraft]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     // Synchronize uppy locale with i18next
     uppy.setOptions({ locale });
   }, [uppy, locale]);
 
-  React.useEffect(() => {
-    uppy.setOptions({ restrictions });
-  }, [uppy, restrictions]);
+  useEffect(() => {
+    uppy.setOptions({
+      onBeforeFileAdded: createFileValidator(
+        uppy,
+        filesList,
+        filesSize,
+        quota,
+        decimalSizeDisplay
+      ),
+    });
+  }, [uppy, filesList, filesSize, quota, decimalSizeDisplay]);
 
-  React.useEffect(() => {
-    const dashboardPlugin = uppy.getPlugin("uppy-uploader-dashboard");
-    if (!dashboardPlugin) {
-      return;
-    }
-    dashboardPlugin.setOptions({ disabled: !filesLeft });
-  }, [uppy, filesLeft]);
+  const [uppyHasFiles, setUppyHasFiles] = useState(false);
+  useEffect(() => {
+    const update = () =>
+      setUppyHasFiles(Object.keys(uppy.getState().files || {}).length > 0);
+    uppy.on("file-added", update);
+    uppy.on("file-removed", update);
+    update();
+    return () => {
+      uppy.off("file-added", update);
+      uppy.off("file-removed", update);
+    };
+  }, [uppy]);
+
+  const showQuotaOverlay =
+    (!filesLeft || !storageLeft) && !lockFileUploader && !uppyHasFiles;
 
   return (
     <Overridable
@@ -189,9 +329,23 @@ export const UppyUploaderComponent = ({
               filesSize={filesSize}
               quota={quota}
               decimalSizeDisplay={decimalSizeDisplay}
+              additionalQuota={additionalQuota}
+              toggleQuotaSection={toggleQuotaSection}
             />
           )}
         </Grid.Row>
+        {showQuotaSection && (
+          <Grid.Row className="pt-0">
+            <QuotaManager
+              draft={formikDraft}
+              quota={quotaInGB}
+              decimalSizeDisplay={decimalSizeDisplay}
+              toggleQuotaSection={toggleQuotaSection}
+              additionalQuota={additionalQuota}
+              setAdditionalQuota={setAdditionalQuota}
+            />
+          </Grid.Row>
+        )}
         <Overridable
           id="ReactInvenioDeposit.FileUploader.ImportButton.container"
           importButtonIcon={importButtonIcon}
@@ -246,24 +400,42 @@ export const UppyUploaderComponent = ({
                       filesEnabled={filesEnabled}
                       filesLocked={lockFileUploader}
                       deleteFile={deleteFile}
-                      decimalSizeDislay={decimalSizeDisplay}
+                      decimalSizeDisplay={decimalSizeDisplay}
+                      fileActions={uiProps.fileActions}
                     />
                   </Grid.Column>
                 )}
                 {!(!isDraftRecord && filesLocked) && (
-                  <Dashboard
-                    style={{ width: "100%" }}
-                    uppy={uppy}
-                    id="uppy-uploader-dashboard"
-                    disabled={!filesLeft || lockFileUploader}
-                    // `null` means "do not display a Done button in a status bar"
-                    doneButtonHandler={null}
-                    note={i18next.t(
-                      "File addition, removal or modification are not allowed after you have published your upload."
+                  <div
+                    inert={showQuotaOverlay ? "" : undefined}
+                    style={{ position: "relative", width: "100%", zIndex: 0 }}
+                  >
+                    <Dashboard
+                      style={{ width: "100%" }}
+                      uppy={uppy}
+                      id="uppy-uploader-dashboard"
+                      disabled={lockFileUploader}
+                      // `null` means "do not display a Done button in a status bar"
+                      doneButtonHandler={null}
+                      note={i18next.t(
+                        "File addition, removal or modification are not allowed after you have published your upload."
+                      )}
+                      {...defaultDashboardProps}
+                      {...uiProps}
+                    />
+                    {showQuotaOverlay && (
+                      <Dimmer active style={{ cursor: "not-allowed" }}>
+                        <Message compact icon inverted>
+                          <Icon name="ban" />
+                          <Message.Content>
+                            {i18next.t(
+                              "The file quota has been reached. No more files can be uploaded."
+                            )}
+                          </Message.Content>
+                        </Message>
+                      </Dimmer>
                     )}
-                    {...defaultDashboardProps}
-                    {...uiProps}
-                  />
+                  </div>
                 )}
               </Grid.Column>
             </Grid.Row>
@@ -287,6 +459,7 @@ export const UppyUploaderComponent = ({
                     onError={() => {}}
                     className="right-floated"
                     disabled={!permissions.can_new_version}
+                    allowExternalDoiVersions={config.allow_external_doi_versions}
                   />
                   <p className="mt-5 display-inline-block">
                     <Icon name="info circle" size="large" />
@@ -311,6 +484,7 @@ const fileDetailsShape = PropTypes.objectOf(
     progressPercentage: PropTypes.number,
     checksum: PropTypes.string,
     links: PropTypes.object,
+    mimetype: PropTypes.string,
     cancelUploadFn: PropTypes.func,
     state: PropTypes.oneOf(Object.values(UploadState)),
     enabled: PropTypes.bool,
@@ -326,6 +500,7 @@ UppyUploaderComponent.propTypes = {
   quota: PropTypes.shape({
     maxStorage: PropTypes.number,
     maxFiles: PropTypes.number,
+    maxFileSize: PropTypes.number,
   }),
   record: PropTypes.object,
   importButtonIcon: PropTypes.string,
@@ -342,24 +517,5 @@ UppyUploaderComponent.propTypes = {
   filesLocked: PropTypes.bool,
   permissions: PropTypes.object,
   allowEmptyFiles: PropTypes.bool,
-};
-
-UppyUploaderComponent.defaultProps = {
-  permissions: undefined,
-  config: undefined,
-  files: undefined,
-  fileUploadConcurrency: 3,
-  record: undefined,
-  isFileImportInProgress: false,
-  isDraftRecord: true,
-  hasParentRecord: false,
-  quota: {
-    maxFiles: 5,
-    maxStorage: 10 ** 10,
-  },
-  importButtonIcon: "sync",
-  importButtonText: i18next.t("Import files"),
-  decimalSizeDisplay: true,
-  filesLocked: false,
-  allowEmptyFiles: true,
+  fileActions: PropTypes.func,
 };

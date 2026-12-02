@@ -1,10 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021-2024 CERN.
-# Copyright (C) 2023 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021-2024 CERN.
+# SPDX-FileCopyrightText: 2023 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """RDM Record Service Errors."""
 
@@ -141,8 +137,9 @@ class ValidationErrorWithMessageAsList(Exception):
         a marshmallow ValidationError even though it is annoying that the field
         is then called by `self.messages`.
 
-        :param message: list of dicts in the shape:
-                        `{"<fieldA>": ["<msgA1>", ...], ...}`
+        Args:
+            message: list of dicts in the shape:
+                `{"<fieldA>": ["<msgA1>", ...], ...}`
         """
         assert isinstance(message, list)
         self.messages = message
@@ -220,3 +217,21 @@ class CannotRemoveCommunityError(Exception):
     """Error thrown when the last community is being removed from the record."""
 
     description = _("A record should be part of at least 1 community.")
+
+
+class IdentifierShapeException(ValueError):
+    """Error denoting that an identifier did not match an expected shape."""
+
+    def __init__(self, identifier, expected_shape):
+        """Constructor."""
+        self.identifier = identifier
+        self.expected_shape = expected_shape
+
+    @property
+    def description(self):
+        """Exception description."""
+        return _(
+            "The identifier '%(id)s' did not match the expected shape '%(shape)s'",
+            id=self.identifier,
+            shape=self.expected_shape,
+        )

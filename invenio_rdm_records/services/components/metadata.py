@@ -1,15 +1,12 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2022 CERN.
-# Copyright (C) 2020 Northwestern University.
-# Copyright (C) 2021 TU Wien.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2026 CERN.
+# SPDX-FileCopyrightText: 2020 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-License-Identifier: MIT
 
 """RDM service component for metadata."""
 
 from copy import copy
+from datetime import datetime, timezone
 
 from invenio_drafts_resources.services.records.components import ServiceComponent
 
@@ -19,6 +16,11 @@ class MetadataComponent(ServiceComponent):
 
     field = "metadata"
     new_version_skip_fields = ["publication_date", "version"]
+    new_version_generated_fields = {
+        "publication_date": lambda draft, record: datetime.now(timezone.utc)
+        .date()
+        .isoformat(),
+    }
 
     def create(self, identity, data=None, record=None, **kwargs):
         """Inject parsed metadata to the record."""
@@ -42,5 +44,7 @@ class MetadataComponent(ServiceComponent):
         # Remove fields that should not be copied to the new version
         # (publication date and version)
         field_values = getattr(draft, self.field)
-        for f in self.new_version_skip_fields:
-            field_values.pop(f, None)
+        for key in self.new_version_skip_fields:
+            field_values.pop(key, None)
+        for key, func in self.new_version_generated_fields.items():
+            field_values[key] = func(draft, record)

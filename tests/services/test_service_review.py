@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021-2024 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021-2025 CERN.
+# SPDX-License-Identifier: MIT
 
 """Test of the review deposit integration."""
 
@@ -13,6 +9,7 @@ from invenio_access.permissions import any_user, authenticated_user, system_iden
 from invenio_communities.communities.records.api import Community
 from invenio_communities.generators import CommunityRoleNeed
 from invenio_communities.members.records.api import Member
+from invenio_drafts_resources.resources.records.errors import DraftNotCreatedError
 from invenio_pidstore.errors import PIDDoesNotExistError
 from invenio_records_resources.services.errors import PermissionDeniedError
 from invenio_requests import current_requests_service
@@ -36,6 +33,7 @@ from invenio_rdm_records.services.errors import (
     ReviewNotFoundError,
     ReviewStateError,
 )
+from invenio_rdm_records.services.review.policy import NewRecordVersionReviewPolicy
 
 
 def get_community_owner_identity(community):
@@ -59,13 +57,31 @@ def service():
 
 
 @pytest.fixture()
+def service_with_restrictive_review_policy(running_app):
+    """Get the current RDM records service with the review policy set to a restrictive one."""
+
+    class RestrictiveReviewPolicy(NewRecordVersionReviewPolicy):
+        """A more restrictive record version review policy."""
+
+        @classmethod
+        def requires_review(cls, identity, draft):
+            """Requires review for all new versions of records."""
+            return True
+
+    running_app.app.config["RDM_NEW_RECORD_VERSION_REVIEW_POLICY"] = (
+        RestrictiveReviewPolicy
+    )
+    return current_rdm_records.records_service
+
+
+@pytest.fixture()
 def requests_service():
     """Get the current RDM requests service."""
     return current_requests_service
 
 
 @pytest.fixture()
-def draft(minimal_record, community, service, running_app, db):
+def draft(minimal_record, community, service, running_app, db, uploader):
     minimal_record["parent"] = {
         "review": {
             "type": CommunitySubmission.type_id,
@@ -74,7 +90,7 @@ def draft(minimal_record, community, service, running_app, db):
     }
 
     # Create draft with review
-    return service.create(running_app.superuser_identity, minimal_record)
+    return service.create(uploader.identity, minimal_record)
 
 
 @pytest.fixture()
@@ -324,27 +340,27 @@ def test_direct_include_to_closed_review_community(
     assert req["is_open"] is True
 
 
-def test_creation(draft, running_app, community, service, requests_service):
+def test_creation(draft, running_app, community, service, requests_service, uploader):
     """Test basic creation with review."""
     # See the draft fixture for the actual creation
     record_id = draft.id
-    parent = draft.to_dict()["parent"]
 
-    assert "id" in parent["review"]
-    assert parent["review"]["type"] == CommunitySubmission.type_id
-    assert parent["review"]["receiver"] == {"community": community.data["id"]}
-    assert "@v" not in parent["review"]  # internals should not be exposed
+    review_dict = draft.to_dict()["parent"]["review"]
+    assert "id" in review_dict
+    assert review_dict["type"] == CommunitySubmission.type_id
+    assert review_dict["receiver"] == {"community": community.data["id"]}
+    assert "@v" not in review_dict  # internals should not be exposed
 
     # Read review request (via request service)
     review = requests_service.read(
-        running_app.superuser_identity, parent["review"]["id"]
+        running_app.superuser_identity, review_dict["id"]
     ).to_dict()
 
-    assert review["id"] == parent["review"]["id"]
+    assert review["id"] == review_dict["id"]
     assert review["status"] == "created"
     assert review["type"] == CommunitySubmission.type_id
     assert review["receiver"] == {"community": community.data["id"]}
-    assert review["created_by"] == {"user": str(running_app.superuser_identity.id)}
+    assert review["created_by"] == {"user": str(uploader.identity.id)}
     assert review["topic"] == {"record": record_id}
 
     # Read review request (via record review subservice)
@@ -352,7 +368,7 @@ def test_creation(draft, running_app, community, service, requests_service):
         running_app.superuser_identity,
         record_id,
     ).to_dict()
-    assert review["id"] == parent["review"]["id"]
+    assert review["id"] == review_dict["id"]
 
     # TODO: Test that curator cannot see it yet
 
@@ -459,8 +475,13 @@ def test_create_when_already_published(minimal_record, running_app, community, s
         )
 
 
-def test_create_with_new_version(minimal_record, running_app, community, service):
-    """Review creation should fail for unpublished new version."""
+def test_create_with_new_version_no_review(
+    minimal_record, running_app, community, service
+):
+    """
+    Review creation should succeed for unpublished new version, where the first published version
+    did not have a community.
+    """
     # Create draft
     draft = service.create(running_app.superuser_identity, minimal_record)
     # Publish and create new version of the record.
@@ -471,13 +492,63 @@ def test_create_with_new_version(minimal_record, running_app, community, service
         "type": CommunitySubmission.type_id,
         "receiver": {"community": community.data["id"]},
     }
-    with pytest.raises(ReviewStateError):
-        service.review.update(
-            running_app.superuser_identity,
-            draft.id,
-            data,
-            revision_id=draft.data["revision_id"],
-        )
+    req = service.review.update(
+        running_app.superuser_identity,
+        draft.id,
+        data,
+        revision_id=draft.data["revision_id"],
+        allow_new_record_version_review=True,
+    )
+
+    assert req["status"] == "created"
+    assert req["topic"] == {"record": draft.id}
+    assert req["receiver"] == {"community": community.data["id"]}
+
+
+def test_create_with_new_version_with_review(
+    draft,
+    running_app,
+    requests_service,
+    service_with_restrictive_review_policy,
+    uploader,
+):
+    """
+    Review creation should succeed for unpublished new version, where the first published version
+    was successfully accepted into a community.
+    """
+    # Submit and accept review, thereby including record in community
+    service_with_restrictive_review_policy.review.submit(uploader.identity, draft.id)
+    requests_service.execute_action(
+        running_app.superuser_identity, draft["parent"]["review"]["id"], "accept", {}
+    )
+
+    # Create a new version.
+    new_version_draft = service_with_restrictive_review_policy.new_version(
+        uploader.identity, draft.id
+    )
+
+    # The component should have auto-created a review since the community requires it for new versions
+    assert new_version_draft._record.review is not None
+    assert new_version_draft._record.review.status == "created"
+
+    # Submit the review and accept it to ensure no exceptions are raised.
+    service_with_restrictive_review_policy.review.submit(
+        uploader.identity, new_version_draft.id
+    )
+    requests_service.execute_action(
+        running_app.superuser_identity,
+        new_version_draft["review"]["id"],
+        "accept",
+        {},
+    )
+
+    # Make sure the record is published and has no review on it anymore
+    published_record = service_with_restrictive_review_policy.read(
+        uploader.identity,
+        new_version_draft.id,
+    )
+    assert published_record._record.review is None
+    assert published_record._record.versions.index == 2
 
 
 def test_update(draft, running_app, community2, service, db):
@@ -563,7 +634,7 @@ def test_delete_draft_unsubmitted(draft, running_app, service, requests_service)
     """Draft request should be deleted when the draft is deleted."""
     # Delete the draft
     req_id = draft.data["parent"]["review"]["id"]
-    res = service.delete_draft(running_app.superuser_identity, draft.id)
+    service.delete_draft(running_app.superuser_identity, draft.id)
 
     # Request was also deleted
     with pytest.raises(NoResultFound):
@@ -642,7 +713,7 @@ def test_review_gives_access_to_curator(running_app, draft, service, requests_se
     assert request.status == "cancelled"
 
     # the owner of the community should not have access anymore
-    with pytest.raises(PermissionDeniedError):
+    with pytest.raises(DraftNotCreatedError):
         item = service.read_draft(identity, draft.pid.pid_value)
 
 
@@ -680,8 +751,7 @@ def test_review_submit_notification(
         assert len(outbox) == 2
         sent_mail = outbox[0]
         sent_mail_2 = outbox[1]
-        # TODO: update to `req["links"]["self_html"]` when addressing https://github.com/inveniosoftware/invenio-rdm-records/issues/1327
-        assert "/me/requests/{}".format(req["id"]) in sent_mail.html
+        assert req["links"]["self_html"] in sent_mail.html
         assert community_owner.email in sent_mail.recipients
         assert (
             uploader.email not in sent_mail.recipients
@@ -727,8 +797,7 @@ def test_review_accept_notification(
         assert mock_build.called
         assert len(outbox) == 1
         sent_mail = outbox[0]
-        # TODO: update to `req["links"]["self_html"]` when addressing https://github.com/inveniosoftware/invenio-rdm-records/issues/1327
-        assert "/me/requests/{}".format(req["id"]) in sent_mail.html
+        assert req["links"]["self_html"] in sent_mail.html
         assert uploader.email in sent_mail.recipients
         assert curator.email not in sent_mail.recipients
 
@@ -771,11 +840,10 @@ def test_review_cancel_notification(
         assert len(outbox) == 2
         sent_mail = outbox[0]
         sent_mail_2 = outbox[1]
-        # TODO: update to `req["links"]["self_html"]` when addressing https://github.com/inveniosoftware/invenio-rdm-records/issues/1327
-        assert "/me/requests/{}".format(req["id"]) in sent_mail.html
+        assert req["links"]["self_html"] in sent_mail.html
         assert (
             uploader.email not in sent_mail.recipients
-            and not uploader.email in sent_mail_2.recipients
+            and uploader.email not in sent_mail_2.recipients
         )
         assert community_owner.email in sent_mail.recipients
         assert curator.email in sent_mail_2.recipients
@@ -817,8 +885,7 @@ def test_review_decline_notification(
         assert mock_build.called
         assert len(outbox) == 1
         sent_mail = outbox[0]
-        # TODO: update to `req["links"]["self_html"]` when addressing https://github.com/inveniosoftware/invenio-rdm-records/issues/1327
-        assert "/me/requests/{}".format(req["id"]) in sent_mail.html
+        assert req["links"]["self_html"] in sent_mail.html
         assert uploader.email in sent_mail.recipients
         assert curator.email not in sent_mail.recipients
 
@@ -859,8 +926,7 @@ def test_review_expire_notification(
         assert mock_build.called
         assert len(outbox) == 1
         sent_mail = outbox[0]
-        # TODO: update to `req["links"]["self_html"]` when addressing https://github.com/inveniosoftware/invenio-rdm-records/issues/1327
-        assert "/me/requests/{}".format(req["id"]) in sent_mail.html
+        assert req["links"]["self_html"] in sent_mail.html
         assert uploader.email in sent_mail.recipients
         assert curator.email not in sent_mail.recipients
 
@@ -922,7 +988,7 @@ def test_share_draft_gives_access_to_review_request(
     review = requests_service.read(
         verified_user.identity, draft.parent.review.id
     ).to_dict()
-    assert review["id"] == draft.parent.review.id
+    assert review["id"] == str(draft.parent.review.id)
 
     # Edit permission should give access to the submission request
     payload = {"permission": "edit"}
@@ -936,7 +1002,7 @@ def test_share_draft_gives_access_to_review_request(
     review = requests_service.read(
         verified_user.identity, draft.parent.review.id
     ).to_dict()
-    assert review["id"] == draft.parent.review.id
+    assert review["id"] == str(draft.parent.review.id)
 
     # Manage permission should give access to the submission request
     payload = {"permission": "manage"}
@@ -950,7 +1016,7 @@ def test_share_draft_gives_access_to_review_request(
     review = requests_service.read(
         verified_user.identity, draft.parent.review.id
     ).to_dict()
-    assert review["id"] == draft.parent.review.id
+    assert review["id"] == str(draft.parent.review.id)
 
 
 def test_share_draft_shows_up_in_shared_user_uploads(

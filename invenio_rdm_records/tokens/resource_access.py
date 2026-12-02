@@ -1,10 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2024 CERN.
-# Copyright (C) 2025 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2024 CERN.
+# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Resource access tokens API."""
 
@@ -12,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import jwt
 from flask import current_app
+from invenio_db import db
 from invenio_oauth2server.models import Token
 from marshmallow import Schema, fields
 
@@ -49,7 +46,7 @@ def validate_rat(token):
     if not access_token_id.isdigit():
         raise InvalidTokenIDError()
 
-    access_token = Token.query.get(int(access_token_id))
+    access_token = db.session.get(Token, int(access_token_id))
     is_invalid_scope = (
         access_token and tokens_generate_scope.id not in access_token.scopes
     )

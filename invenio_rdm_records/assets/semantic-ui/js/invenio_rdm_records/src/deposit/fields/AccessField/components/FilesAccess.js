@@ -1,17 +1,15 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2023 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2023 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-License-Identifier: MIT
+ */
 
 import PropTypes from "prop-types";
-import React from "react";
 import { ProtectionButtons } from "./ProtectionButtons";
 import { i18next } from "@translations/invenio_rdm_records/i18next";
 import { Card } from "semantic-ui-react";
 
-export const FilesAccess = ({ access, accessCommunity, metadataOnly }) => {
+export const FilesAccess = ({ access, accessCommunity, metadataOnly = false }) => {
   const publicFiles = access.files === "public";
   const publicMetadata = access.record === "public";
   const publicCommunity = accessCommunity === "public";
@@ -59,8 +57,4 @@ FilesAccess.propTypes = {
   access: PropTypes.object.isRequired,
   metadataOnly: PropTypes.bool,
   accessCommunity: PropTypes.string.isRequired,
-};
-
-FilesAccess.defaultProps = {
-  metadataOnly: false,
 };

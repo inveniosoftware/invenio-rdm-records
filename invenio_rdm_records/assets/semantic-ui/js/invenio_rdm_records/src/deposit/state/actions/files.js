@@ -1,10 +1,9 @@
-// This file is part of Invenio-RDM-Records
-// Copyright (C) 2020-2025 CERN.
-// Copyright (C) 2020-2022 Northwestern University.
-// Copyright (C)      2025 CESNET.
-//
-// Invenio-RDM-Records is free software; you can redistribute it and/or modify it
-// under the terms of the MIT License; see LICENSE file for more details.
+/*
+ * SPDX-FileCopyrightText: 2020-2025 CERN.
+ * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
+ * SPDX-FileCopyrightText: 2025 CESNET.
+ * SPDX-License-Identifier: MIT
+ */
 
 import {
   DRAFT_FETCHED,
@@ -17,6 +16,7 @@ import {
   FILE_UPLOAD_ADDED,
   FILE_UPLOAD_FINISHED,
   FILE_UPLOAD_FAILED,
+  FILE_UPLOAD_INITIALIZED,
 } from "../types";
 import { saveDraftWithUrlUpdate } from "./deposit";
 
@@ -82,7 +82,18 @@ export const initializeFileUpload = (draft, file) => {
           filename: file.name,
         },
       });
-      return await config.service.files.initializeUpload(draft.links.files, file);
+      const response = await config.service.files.initializeUpload(
+        draft.links.files,
+        file
+      );
+      dispatch({
+        type: FILE_UPLOAD_INITIALIZED,
+        payload: {
+          filename: file.name,
+          links: response.links,
+        },
+      });
+      return response;
     } catch (error) {
       const axiosError = error?.t0 && error.t0.isAxiosError ? error.t0 : error;
 

@@ -1,9 +1,5 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2021-2024 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2021-2024 CERN.
+# SPDX-License-Identifier: MIT
 
 """RDM PIDs Service."""
 
@@ -37,6 +33,7 @@ class PIDsService(RecordService):
         Expand community field to return community details.
         """
         return [
+            EntityResolverExpandableField("review.receiver"),
             EntityResolverExpandableField("parent.review.receiver"),
             ParentCommunitiesExpandableField("parent.communities.default"),
             EntityResolverExpandableField("parent.access.owned_by"),
@@ -209,7 +206,7 @@ class PIDsService(RecordService):
                 break
 
         # NOTE: This is not the best place to do this, since we shouldn't be aware of
-        #       the fact that the record has a `RelationsField``. However, without
+        #       the fact that the record has a `RelationsField`. However, without
         #       dereferencing, we're not able to serialize the record properly for
         #       registration/updates (e.g. for the DataCite DOIs).
         #       Some possible alternatives:
@@ -250,7 +247,7 @@ class PIDsService(RecordService):
         draft = self.draft_cls.pid.resolve(id_, registered_only=False)
         self.require_permission(identity, "pid_discard", record=draft, scheme=scheme)
         identifier = draft.pids.get(scheme, {}).get("identifier")
-        self._manager.discard(scheme, identifier, provider)
+        self._manager.discard(scheme, identifier, provider, record=draft)
         draft.pids.pop(scheme)
 
         uow.register(RecordCommitOp(draft, indexer=self.indexer))

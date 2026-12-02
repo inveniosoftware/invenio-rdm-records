@@ -1,12 +1,8 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2020-2024 CERN.
-# Copyright (C) 2020-2024 Northwestern University.
-# Copyright (C)      2021 TU Wien.
-# Copyright (C) 2023 Graz University of Technology.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2020-2024 CERN.
+# SPDX-FileCopyrightText: 2020-2024 Northwestern University.
+# SPDX-FileCopyrightText: 2021 TU Wien.
+# SPDX-FileCopyrightText: 2023-2026 Graz University of Technology.
+# SPDX-License-Identifier: MIT
 
 """Facet definitions."""
 
@@ -15,6 +11,7 @@ from warnings import warn
 from invenio_i18n import lazy_gettext as _
 from invenio_records_resources.services.records.facets import (
     CombinedTermsFacet,
+    DateFacet,
     NestedTermsFacet,
     TermsFacet,
 )
@@ -67,26 +64,6 @@ resource_type = NestedTermsFacet(
 )
 
 
-def deprecated_subject_nested():
-    """Deprecated NestedTermsFacet.
-
-    Will warn until this is completely removed.
-    """
-    warn(
-        "subject_nested is deprecated. Use subject_combined instead.",
-        DeprecationWarning,
-    )
-    return NestedTermsFacet(
-        field="metadata.subjects.scheme",
-        subfield="metadata.subjects.subject.keyword",
-        label=_("Subjects"),
-        value_labels=SubjectsLabels(),
-    )
-
-
-subject_nested = deprecated_subject_nested()
-
-
 subject = TermsFacet(
     field="metadata.subjects.subject.keyword",
     label=_("Subjects"),
@@ -107,4 +84,12 @@ subject_combined = CombinedTermsFacet(
     splitchar=SPLITCHAR,
     label=_("Subjects"),
     value_labels=SubjectsLabels(),
+)
+
+
+publication_date = DateFacet(
+    field="metadata.publication_date_range",
+    label=_("Publication date"),
+    interval="year",
+    separator="..",
 )

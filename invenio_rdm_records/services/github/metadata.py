@@ -1,9 +1,6 @@
-# -*- coding: utf-8 -*-
-#
-# Copyright (C) 2023-2024 CERN.
-#
-# Invenio-RDM-Records is free software; you can redistribute it and/or modify
-# it under the terms of the MIT License; see LICENSE file for more details.
+# SPDX-FileCopyrightText: 2023-2024 CERN.
+# SPDX-License-Identifier: MIT
+
 """RDM github release metadata."""
 
 import yaml
@@ -94,8 +91,7 @@ class RDMReleaseMetadata(object):
     def contributors(self):
         """Serializes contributors retrieved from github.
 
-        .. note::
-
+        Note:
             `self.rdm_release.contributors` might fail with a `UnexpectedGithubResponse`. This is an error from which the RDM release
             processing can't recover since `creators` is a mandatory field.
         """
