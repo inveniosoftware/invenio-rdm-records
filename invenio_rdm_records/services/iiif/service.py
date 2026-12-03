@@ -38,6 +38,18 @@ except OSError:
     HAS_VIPS = False
 
 
+def _has_transparency(image):
+    """Check whether a PIL image has an alpha channel or transparency."""
+    return image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
+
+
+def _composite_on_white(image):
+    """Return a PIL image with its transparency flattened onto white (RGB)."""
+    flattened = PILImage.new("RGBA", image.size, (255, 255, 255, 255))
+    flattened.alpha_composite(image.convert("RGBA"))
+    return flattened.convert("RGB")
+
+
 def _flatten_on_white(fp):
     """Return the given image with its transparency flattened onto white.
 
@@ -49,14 +61,12 @@ def _flatten_on_white(fp):
         fp.seek(0)
         return fp
 
-    if image.mode not in ("RGBA", "LA", "PA") and "transparency" not in image.info:
+    if not _has_transparency(image):
         fp.seek(0)
         return fp
 
-    flattened = PILImage.new("RGBA", image.size, (255, 255, 255, 255))
-    flattened.alpha_composite(image.convert("RGBA"))
     buffer = io.BytesIO()
-    flattened.convert("RGB").save(buffer, format="PNG")
+    _composite_on_white(image).save(buffer, format="PNG")
     buffer.seek(0)
     fp.close()
     return buffer
@@ -243,6 +253,11 @@ class IIIFService(Service):
             rotation=rotation,
             quality=quality,
         )
+        if image_format.lower() in ("jpg", "jpeg"):
+            # JPEG has no alpha channel; flatten onto white instead of letting
+            # the RGB conversion turn transparent pixels black.
+            if _has_transparency(image.image):
+                image.image = _composite_on_white(image.image)
         # prepare image to be serve
         to_serve = image.serve(image_format=image_format)
         image.close_image()

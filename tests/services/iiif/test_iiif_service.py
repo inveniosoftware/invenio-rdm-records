@@ -12,7 +12,9 @@ from invenio_rdm_records.services.iiif.service import (
     HAS_IMAGEMAGICK,
     HAS_VIPS,
     IIIFService,
+    _composite_on_white,
     _flatten_on_white,
+    _has_transparency,
 )
 
 # A single-page PDF that draws nothing, so the page is rendered transparent.
@@ -63,6 +65,28 @@ def _png_bytes(image):
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     return buffer.getvalue()
+
+
+def test_has_transparency():
+    """Alpha channels and palette transparency are detected."""
+    assert _has_transparency(Image.new("RGBA", (1, 1)))
+    assert _has_transparency(Image.new("LA", (1, 1)))
+    assert not _has_transparency(Image.new("RGB", (1, 1)))
+    palette = Image.new("P", (1, 1))
+    palette.info["transparency"] = 0
+    assert _has_transparency(palette)
+
+
+def test_composite_on_white():
+    """Transparent pixels turn white, opaque ones are kept."""
+    image = Image.new("RGBA", (2, 1), (255, 0, 0, 255))
+    image.putpixel((0, 0), (0, 0, 0, 0))
+
+    result = _composite_on_white(image)
+
+    assert result.mode == "RGB"
+    assert result.getpixel((0, 0)) == (255, 255, 255)
+    assert result.getpixel((1, 0)) == (255, 0, 0)
 
 
 def test_flatten_on_white_draws_transparency_on_white():
