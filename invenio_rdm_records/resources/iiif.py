@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: MIT
 
 """IIIF Resource."""
+
 import json
 import os
 import textwrap
