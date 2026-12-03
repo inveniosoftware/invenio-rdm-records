@@ -323,3 +323,19 @@ def test_iiif_image_api(
         )
         assert response.status_code == 200
         assert response.headers["Content-Disposition"] == f"attachment; filename={name}"
+
+
+def test_iiif_image_api_jpeg_flattens_transparency(
+    running_app, search_clear, client, uploader, headers, minimal_record
+):
+    """Transparent PNGs are served on white, not black, as JPEG."""
+    client = uploader.login(client)
+    file_id = "test_image.png"
+    recid = publish_record_with_images(client, file_id, minimal_record, headers)
+
+    response = client.get(f"/iiif/record:{recid}:{file_id}/full/%5E250,/0/default.jpg")
+
+    assert response.status_code == 200
+    image = Image.open(BytesIO(response.data))
+    assert image.format == "JPEG"
+    assert image.getpixel((0, 0)) == (255, 255, 255)

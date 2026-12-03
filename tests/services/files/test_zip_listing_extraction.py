@@ -180,9 +180,18 @@ def test_zip_folder_extraction(
 
 @pytest.mark.skipif(sys.version_info < (3, 11), reason="Requires Python 3.11+")
 def test_large_zip_folder_extraction(
-    running_app, db, location, minimal_record, identity_simple, search_clear
+    running_app,
+    db,
+    location,
+    minimal_record,
+    identity_simple,
+    search_clear,
+    monkeypatch,
 ):
     """Test extracting a folder from a large in-memory zip file."""
+    monkeypatch.setitem(
+        running_app.app.config, "RECORDS_RESOURCES_ZIP_MAX_ENTRIES", 2000
+    )
     data = minimal_record.copy()
     data["files"] = {"enabled": True}
     service = current_rdm_records_service
