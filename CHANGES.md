@@ -8,6 +8,10 @@ SPDX-License-Identifier: MIT
 
 # Changes
 
+## Version v38.3.0
+
+- feat: reindex records when referenced affiliations/funders change
+
 ## Version v38.2.0 (released 2026-11-30)
 
 - chore(deps): remove unused pydash
