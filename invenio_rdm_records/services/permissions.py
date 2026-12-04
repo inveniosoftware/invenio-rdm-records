@@ -333,6 +333,13 @@ class RDMRecordPermissionPolicy(RecordPermissionPolicy):
         UserManager,
         SystemProcess(),
     ]
+
+    #
+    # Checks
+    #
+    can_draft_read_checks = SameAs("can_read_draft")
+    can_read_checks = SameAs("can_read")
+
     #
     # Disabled actions (these should not be used or changed)
     #
