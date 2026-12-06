@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: 2020-2026 CERN.
 # SPDX-FileCopyrightText: 2026 Graz University of Technology.
+# SPDX-FileCopyrightText: 2026 TU Wien.
 # SPDX-License-Identifier: MIT
 
 """Record and draft database models."""
 
 import uuid
 
+from invenio_access.permissions import system_user_id
 from invenio_accounts.models import User
 from invenio_communities.communities.records.models import CommunityMetadata
 from invenio_db import db
@@ -15,13 +17,39 @@ from invenio_drafts_resources.records import (
     ParentRecordStateMixin,
 )
 from invenio_files_rest.models import Bucket
-from invenio_records.models import RecordMetadataBase
+from invenio_records.models import RecordMetadataBase as OriginalRecordMetadataBase
 from invenio_records_resources.records import FileRecordModelMixin
 from invenio_requests.records.models import RequestMetadata
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy_utils.types import ChoiceType, UUIDType
 
+from ..utils import very_simple_deepcopy
 from .systemfields.deletion_status import RecordDeletionStatusEnum
+
+
+class RecordMetadataBase(OriginalRecordMetadataBase):
+    """Record metadata class with a lighter decode mechanism.
+
+    This class replaces the `copy.deepcopy()` call that's being done by the parent
+    classes with a simple shallow copy for performance gains on read operations on
+    record data.
+
+    This less defensive approach may require some extra precautions when manipulating
+    data dictionaries from records than are necessary with `copy.deepcopy()`.
+    In InvenioRDM, such use cases are few and far between however.
+    """
+
+    @classmethod
+    def decode(cls, json):
+        """Decode a JSON document, doing only a very simple deepcopy."""
+        data = very_simple_deepcopy(json) if json else json
+        return cls.encoder.decode(data) if cls.encoder else data
+
+    @classmethod
+    def encode(cls, value):
+        """Encode a JSON document, doing only a very simple deepcopy."""
+        data = very_simple_deepcopy(value)
+        return cls.encoder.encode(data) if cls.encoder else data
 
 
 # Moved from invenio-communities/invenio_communities/records/records/models.py
@@ -30,10 +58,10 @@ class CommunityRelationMixin:
 
     Usage:
 
-    .. code-block:: python
-
-        class CommunityRecordM2M(db.Model, CommunityRelationMixin):
-            __record_model__ = MyParentRecord
+    ```python
+    class CommunityRecordM2M(db.Model, CommunityRelationMixin):
+        __record_model__ = MyParentRecord
+    ```
     """
 
     __record_model__ = None
@@ -232,6 +260,19 @@ class RDMRecordQuota(db.Model, db.Timestamp):
     notes = db.Column(db.Text, nullable=False, default="")
     """Notes related to setting the quota."""
 
+    @classmethod
+    def get_additional_quota_size(cls, user_id, default_quota, exclude_parent_id=None):
+        """Sum of the quota granted above the default to the user's records.
+
+        Records with a quota below the default do not count negatively.
+        """
+        query = cls.query.with_entities(
+            db.func.coalesce(db.func.sum(cls.quota_size - default_quota), 0)
+        ).filter(cls.user_id == user_id, cls.quota_size > default_quota)
+        if exclude_parent_id is not None:
+            query = query.filter(cls.parent_id != str(exclude_parent_id))
+        return int(query.scalar())
+
 
 class RDMUserQuota(db.Model, db.Timestamp):
     """Store for the files bucket quota for a user."""
@@ -269,5 +310,24 @@ class RDMUserQuota(db.Model, db.Timestamp):
     )
     """Max size of a single file in the record's bucket."""
 
+    max_additional_quota_size = db.Column(db.BigInteger, nullable=True)
+    """Max total additional quota (in bytes) the user can get across their records.
+
+    If not set, ``RDM_FILES_DEFAULT_MAX_ADDITIONAL_QUOTA_SIZE`` is used.
+    """
+
     notes = db.Column(db.Text, nullable=False, default="")
     """Notes related to setting the quota."""
+
+    @classmethod
+    def lock_user(cls, user_id):
+        """Serialize quota changes for a user until the transaction ends.
+
+        Locks the user's row, which always exists, so that concurrent quota
+        increases for the same user are checked one after the other.
+        """
+        if user_id is None or user_id == system_user_id:
+            return
+        db.session.query(User.id).filter(User.id == user_id).with_for_update(
+            key_share=True
+        ).one_or_none()

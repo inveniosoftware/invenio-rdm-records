@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2023-2024 CERN
+# SPDX-FileCopyrightText: 2023-2026 CERN
 # SPDX-License-Identifier: MIT
 
 """MARCXML based Schema for Invenio RDM Records."""
@@ -8,9 +8,11 @@ from dateutil.parser import parse
 from dojson.contrib.to_marc21.fields.bdleader import to_leader
 from flask_resources.serializers import BaseSerializerSchema
 from invenio_base import invenio_url_for
+from invenio_i18n import get_locale
+from invenio_records.dictutils import dict_lookup
 from marshmallow import fields, missing
+from marshmallow_utils.fields.babel import gettext_from_dict
 from marshmallow_utils.html import sanitize_unicode
-from pydash import py_
 
 from ..schemas import CommonFieldsMixin
 from ..ui.schema import current_default_locale
@@ -188,15 +190,15 @@ class MARCXMLSchema(BaseSerializerSchema, CommonFieldsMixin):
 
         Contains OAI and communities. It should serialize into:
 
-        .. code-block:: xml
+        ```xml
+        <datafield tag="909" ind1="C" ind2="O">
+            <subfield code="p">user-community_name1</subfield>
+            <subfield code="p">user-community_name2</subfield>
+            <subfield code="o">oai:invenio.org:123456</subfield>
+        </datafield>
+        ```
 
-            <datafield tag="909" ind1="C" ind2="O">
-                <subfield code="p">user-community_name1</subfield>
-                <subfield code="p">user-community_name2</subfield>
-                <subfield code="o">oai:invenio.org:123456</subfield>
-            </datafield>
-
-        Communities slugs are prefixed with ``user-``.
+        Communities slugs are prefixed with `user-`.
         """
         result = {}
 
@@ -391,7 +393,9 @@ class MARCXMLSchema(BaseSerializerSchema, CommonFieldsMixin):
             access_right = "closed"
 
         for right in obj["metadata"].get("rights", []):
-            title = right.get("title").get(current_default_locale())
+            title = gettext_from_dict(
+                right.get("title"), get_locale(), current_default_locale()
+            )
             right_dict = dict()
             if title:
                 right_dict["a"] = title
@@ -428,7 +432,7 @@ class MARCXMLSchema(BaseSerializerSchema, CommonFieldsMixin):
     def _serialize_description(self, description):
         """Serializes one description.
 
-        The description string is sanitized using ``bleach.clean``.
+        The description string is sanitized using `bleach.clean`.
         """
         return {
             "a": bleach.clean(
@@ -500,7 +504,7 @@ class MARCXMLSchema(BaseSerializerSchema, CommonFieldsMixin):
             slugs = [community.get("slug") for community in communities]
             output += [{"a": f"user-{slug}"} for slug in slugs]
 
-        resource_type_id = py_.get(obj, "metadata.resource_type.id")
+        resource_type_id = dict_lookup(obj, "metadata.resource_type.id", default=None)
         if resource_type_id:
             props = get_vocabulary_props(
                 "resourcetypes",

@@ -6,6 +6,7 @@
 """Signposting schemas."""
 
 import re
+from urllib.parse import SplitResult, parse_qsl, quote, urlencode, urlsplit
 
 import idutils
 from invenio_base import invenio_url_for
@@ -97,9 +98,12 @@ class LandingPageSchema(Schema):
     def _serialize_typed_link(self, href, mimetype):
         """Serialize href and mimetype to a typed link dict.
 
-        :param href: string. URL
-        :param mimetype: string. mimetype potentially including `;profile="..."`
-        :return: dict. Typed link dict.
+        Args:
+            href: string. URL
+            mimetype: string. mimetype potentially including `;profile="..."`
+
+        Returns:
+            dict. Typed link dict.
         """
         if ";" in mimetype:
             media_type, _, params = mimetype.partition(";")
@@ -121,7 +125,6 @@ class LandingPageSchema(Schema):
 
         Note that we provide an entry for each license (rather than just 1).
         """
-        rights = obj["metadata"].get("rights", [])
 
         def extract_link(right):
             """Return link associated with right.
@@ -139,8 +142,21 @@ class LandingPageSchema(Schema):
             elif right.get("props"):
                 return right["props"].get("url")
 
+        def percent_encode(url):
+            """Return the percent-encoded, Link-header-compatible URL."""
+            url_parts = urlsplit(url)
+            result = SplitResult(
+                scheme=url_parts.scheme,
+                netloc=url_parts.netloc,
+                path=quote(url_parts.path),
+                query=urlencode(parse_qsl(url_parts.query)),
+                fragment=url_parts.fragment,
+            )
+            return result.geturl()
+
+        rights = obj["metadata"].get("rights", [])
         result = [extract_link(right) for right in rights]
-        result = [{"href": link} for link in result if link]
+        result = [{"href": percent_encode(link)} for link in result if link]
         return result or missing
 
     def serialize_type(self, obj, **kwargs):

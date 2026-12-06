@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2021-2024 CERN.
 # SPDX-FileCopyrightText: 2026 Front Matter.
+# SPDX-FileCopyrightText: 2026 Graz University of Technology.
 # SPDX-License-Identifier: MIT
 
 """Crossref Serializers for Invenio RDM Records."""
@@ -23,9 +24,12 @@ from ....proxies import current_rdm_records_service
 class CrossrefXMLSerializer(MarshmallowSerializer):
     """Marshmallow based Crossref XML serializer for records."""
 
-    def __init__(self, **options):
+    is_parent = False
+
+    def __init__(self, is_parent=False, **options):
         """Constructor."""
         encoder = options.get("encoder", tostring)
+        self.is_parent = is_parent
         super().__init__(
             format_serializer_cls=SimpleSerializer,
             object_schema_cls=CrossrefXMLSchema,
@@ -38,7 +42,7 @@ class CrossrefXMLSerializer(MarshmallowSerializer):
         """Serialize a single record to Crossref XML bytes.
 
         Overrides the default to avoid double-encoding, since
-        ``dump_obj`` already returns XML bytes.
+        `dump_obj` already returns XML bytes.
         """
         return self.dump_obj(obj)
 
@@ -48,16 +52,17 @@ class CrossrefXMLSerializer(MarshmallowSerializer):
         Config variables for Crossref XML head elements are used in the
         XML head element.
 
-        :param record: Record instance (dict, Record model, or ChainObject).
-        :param url: the landing page URL for the DOI.
-            Falls back to ``SITE_UI_URL``/records/<id> if not provided.
+        Args:
+            record: Record instance (dict, Record model, or ChainObject).
+            url: the landing page URL for the DOI.
+                Falls back to `SITE_UI_URL`/records/<id> if not provided.
         """
         # Determine the URL that the DOI resolves to, in the following order:
         #
-        # 1. identifier of type url in ``metadata.identifiers``
+        # 1. identifier of type url in `metadata.identifiers`
         #    (e.g. archived original content)
         # 2. The landing page URL passed by the PID service
-        # 3. Default constructed from ``SITE_UI_URL`` and record ID
+        # 3. Default constructed from `SITE_UI_URL` and record ID
         #    (e.g. for Celery tasks or tests without UI endpoints)
         identifiers = (
             record.get("metadata", {}).get("identifiers", [])
@@ -92,7 +97,7 @@ class CrossrefXMLSerializer(MarshmallowSerializer):
         # XML Schema validation errors raise CrossrefError.
         try:
             metadata = Metadata(
-                record,
+                self._with_file_entries(record),
                 via="inveniordm",
                 url=registered_url,
             )
@@ -110,17 +115,61 @@ class CrossrefXMLSerializer(MarshmallowSerializer):
             )
             return ""
 
+    def _with_file_entries(self, record):
+        """The record with its file entries filled in, where there are any.
+
+        commonmeta reads a record's files from `files.entries`, and each
+        entry's download url from `links.content`, and turns them into the
+        `<collection property="text-mining">` items that become a work's
+        `link` array in the Crossref API. A record object has neither. Only
+        the files are taken from the service's projection; every other
+        field is left exactly as the caller passed it, so this adds what was
+        missing rather than changing what already worked.
+        """
+        if hasattr(record, "_child") or hasattr(record, "_parent"):
+            return record
+        if isinstance(record, dict) and (record.get("files") or {}).get("entries"):
+            # Already a projection: a caller serializing the REST output, or a
+            # test fixture. Nothing to fetch. A record object is a dict too, but
+            # its files json holds `enabled` and no entries, so it falls through.
+            return record
+
+        record_id = (
+            record.get("id")
+            if isinstance(record, dict)
+            else getattr(record, "id", None)
+        )
+        if not record_id:
+            return record
+
+        try:
+            dumped = current_rdm_records_service.read(
+                system_identity, record_id
+            ).to_dict()
+        except Exception as e:
+            current_app.logger.warning(
+                f"Could not read {record_id} to attach its files to the "
+                f"Crossref deposit: {e}"
+            )
+            return record
+
+        entries = (dumped.get("files") or {}).get("entries")
+        if not entries:
+            return record
+
+        return {**record, "files": dumped["files"]}
+
     def _add_version_relations(self, record, metadata):
         """Inject parent/child version relations into the commonmeta metadata.
 
         Mirrors the DataCite serializer: the concept (parent) DOI lists *every*
-        version via ``HasVersion``; a version DOI links to its concept DOI via
-        ``IsVersionOf``. This uses the records service (``scan_versions``), which
+        version via `HasVersion`; a version DOI links to its concept DOI via
+        `IsVersionOf`. This uses the records service (`scan_versions`), which
         the commonmeta reader cannot reach, so the concept DOI can list all
         versions rather than only the latest one exposed by the ChainObject.
 
-        Emitting ``HasVersion`` requires a commonmeta-py that serializes it
-        (versions < 0.263 dropped it); ``IsVersionOf`` works regardless. Lookup
+        Emitting `HasVersion` requires a commonmeta-py that serializes it
+        (versions < 0.263 dropped it); `IsVersionOf` works regardless. Lookup
         failures are logged and swallowed so version relations never block a DOI
         registration.
         """

@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import React, { Component } from "react";
+import { memo, useCallback, useMemo, useRef } from "react";
 import PropTypes from "prop-types";
 import { getIn, FieldArray } from "formik";
 import { Button, Form, Icon } from "semantic-ui-react";
@@ -19,64 +19,87 @@ import { HTML5Backend } from "react-dnd-html5-backend";
 import { DndProvider } from "react-dnd";
 import { CreatibutorsModal } from "./CreatibutorsModal";
 import { CreatibutorsInlinePanel } from "./CreatibutorsDisplay/CreatibutorsInlinePanel";
-import { CreatibutorsFileModal } from "./CreatibutorsFileModal";
+import {
+  CREATIBUTORS_FILE_MODAL_ID,
+  CreatibutorsFileModal,
+} from "./CreatibutorsFileModal";
 import { CreatibutorsItemContext } from "./CreatibutorsFieldItem";
 import { sortOptions } from "../../utils";
 import { i18next } from "@translations/invenio_rdm_records/i18next";
 import Overridable from "react-overridable";
 
-class CreatibutorsFieldForm extends Component {
-  // Re-render only when related Formik data changed, helps immesely with performance due to inline search changing the list
-  shouldComponentUpdate(nextProps) {
-    const { name, form } = this.props;
-    const nextForm = nextProps.form;
-    if (getIn(form.values, name) !== getIn(nextForm.values, name)) return true;
-    if (getIn(form.errors, name) !== getIn(nextForm.errors, name)) return true;
-    if (getIn(form.initialErrors, name) !== getIn(nextForm.initialErrors, name))
-      return true;
-    if (getIn(form.initialValues, name) !== getIn(nextForm.initialValues, name))
-      return true;
+// Kept at module level so the default keeps a stable identity across renders.
+const DEFAULT_MODAL = {
+  addLabel: i18next.t("Add author"),
+  editLabel: i18next.t("Edit author"),
+};
+const DEFAULT_ADD_BUTTON_LABEL = i18next.t("Add author");
+const DEFAULT_LABEL = i18next.t("Authors");
+
+// Re-render only when related Formik data changed, helps immensely with performance
+// due to inline search changing the list.
+const arePropsEqual = (prevProps, nextProps) => {
+  const { name, form } = prevProps;
+  const nextForm = nextProps.form;
+  if (getIn(form.values, name) !== getIn(nextForm.values, name)) return false;
+  if (getIn(form.errors, name) !== getIn(nextForm.errors, name)) return false;
+  if (getIn(form.initialErrors, name) !== getIn(nextForm.initialErrors, name))
     return false;
-  }
+  if (getIn(form.initialValues, name) !== getIn(nextForm.initialValues, name))
+    return false;
+  return true;
+};
+
+const CreatibutorsFieldForm = memo(function CreatibutorsFieldForm({
+  form: { values, errors, initialErrors, initialValues },
+  remove: formikArrayRemove,
+  replace: formikArrayReplace,
+  move: formikArrayMove,
+  push: formikArrayPush,
+  name: fieldPath,
+  roleOptions,
+  schema,
+  addButtonHelpText,
+  serializeSuggestions,
+  serializeCreatibutor,
+  deserializeCreatibutor,
+  autocompleteNames = "search",
+  label = DEFAULT_LABEL,
+  labelIcon = "user",
+  modal = DEFAULT_MODAL,
+  addButtonLabel = DEFAULT_ADD_BUTTON_LABEL,
+}) {
+  const highlightRef = useRef({ from: 0, until: 0, shown: new Set() });
 
   // Refs hold the latest Formik array helpers. Formik recreates these functions
   // on every render, but we need stable references so the list doesn't re-render
   // when unrelated fields change.
-  _removeRef = null;
-  _replaceRef = null;
-  _moveRef = null;
-  _highlight = { from: 0, until: 0, shown: new Set() };
+  const helpersRef = useRef(null);
+  helpersRef.current = {
+    remove: formikArrayRemove,
+    replace: formikArrayReplace,
+    move: formikArrayMove,
+    push: formikArrayPush,
+    values,
+    fieldPath,
+  };
 
-  stableRemove = (index) => this._removeRef(index);
-  stableReplace = (index, newValue) => this._replaceRef(index, newValue);
-  stableMove = (from, to) => this._moveRef(from, to);
+  const stableRemove = useCallback((index) => helpersRef.current.remove(index), []);
+  const stableReplace = useCallback(
+    (index, newValue) => helpersRef.current.replace(index, newValue),
+    []
+  );
+  const stableMove = useCallback((from, to) => helpersRef.current.move(from, to), []);
 
   // Cache sorted role options so a new array isn't created on every render.
-  _lastRoleOptions = null;
-  _sortedRoleOptions = null;
-  getSortedRoleOptions() {
-    const { roleOptions } = this.props;
-    if (roleOptions !== this._lastRoleOptions) {
-      this._lastRoleOptions = roleOptions;
-      this._sortedRoleOptions = sortOptions(roleOptions);
-    }
-    return this._sortedRoleOptions;
-  }
+  const sortedRoleOptions = useMemo(() => sortOptions(roleOptions), [roleOptions]);
+
+  const { addLabel, editLabel } = modal;
 
   // Cache the context value so CreatibutorsFieldItem consumers only re-render
   // when one of the static config props actually changes reference.
-  _lastItemContextValue = null;
-  getItemContextValue() {
-    const {
-      roleOptions,
-      schema,
-      autocompleteNames,
-      modal: { addLabel, editLabel },
-      serializeSuggestions,
-      serializeCreatibutor,
-      deserializeCreatibutor,
-    } = this.props;
-    this._lastItemContextValue = {
+  const itemContextValue = useMemo(
+    () => ({
       roleOptions,
       schema,
       autocompleteNames,
@@ -85,146 +108,125 @@ class CreatibutorsFieldForm extends Component {
       serializeSuggestions,
       serializeCreatibutor,
       deserializeCreatibutor,
-      highlight: this._highlight,
-    };
-    return this._lastItemContextValue;
-  }
-
-  handleOnCreatibutorChange = (selectedCreatibutor) => {
-    const {
-      push: formikArrayPush,
-      form: { values },
-      name: fieldPath,
-    } = this.props;
-    const h = this._highlight;
-    h.from = getIn(values, fieldPath, []).length;
-    h.until = Date.now() + 2000; // 2 seconds
-    h.shown.clear();
-    formikArrayPush(selectedCreatibutor);
-  };
-
-  handleAddCreatibutorsFromFile = (entries) => {
-    entries.forEach((entry) => this.handleOnCreatibutorChange(entry));
-  };
-
-  render() {
-    const {
-      form: { values, errors, initialErrors, initialValues },
-      remove: formikArrayRemove,
-      replace: formikArrayReplace,
-      move: formikArrayMove,
-      name: fieldPath,
-      label,
-      labelIcon,
+      highlight: highlightRef.current,
+    }),
+    [
       roleOptions,
       schema,
-      modal,
       autocompleteNames,
-      addButtonLabel,
-      addButtonHelpText,
+      addLabel,
+      editLabel,
       serializeSuggestions,
       serializeCreatibutor,
       deserializeCreatibutor,
-    } = this.props;
+    ]
+  );
 
-    // Keep refs pointing at the latest helpers without changing their identity.
-    this._removeRef = formikArrayRemove;
-    this._replaceRef = formikArrayReplace;
-    this._moveRef = formikArrayMove;
+  const handleOnCreatibutorChange = useCallback((selectedCreatibutor) => {
+    const { push, values: formValues, fieldPath: name } = helpersRef.current;
+    const h = highlightRef.current;
+    h.from = getIn(formValues, name, []).length;
+    h.until = Date.now() + 2000; // 2 seconds
+    h.shown.clear();
+    push(selectedCreatibutor);
+  }, []);
 
-    const creatibutorsList = getIn(values, fieldPath, []);
-    const formikInitialValues = getIn(initialValues, fieldPath, []);
+  const handleAddCreatibutorsFromFile = useCallback(
+    (entries) => {
+      entries.forEach((entry) => handleOnCreatibutorChange(entry));
+    },
+    [handleOnCreatibutorChange]
+  );
 
-    const error = getIn(errors, fieldPath, null);
-    const initialError = getIn(initialErrors, fieldPath, null);
-    const creatibutorsError =
-      error || (creatibutorsList === formikInitialValues && initialError);
+  const creatibutorsList = getIn(values, fieldPath, []);
+  const formikInitialValues = getIn(initialValues, fieldPath, []);
 
-    let className = "";
-    if (creatibutorsError) {
-      className =
-        typeof creatibutorsError !== "string" ? creatibutorsError.severity : "error";
-    }
+  const error = getIn(errors, fieldPath, null);
+  const initialError = getIn(initialErrors, fieldPath, null);
+  const creatibutorsError =
+    error || (creatibutorsList === formikInitialValues && initialError);
 
-    // Check if there is a general error (since there can also be errors for specific creatibutors).
-    let generalCreatibutorsError;
-    if (typeof creatibutorsError === "string") {
-      // If there is a string at the top level, it means that this is a general error.
-      generalCreatibutorsError = creatibutorsError;
-    } else if (typeof creatibutorsError === "object" && creatibutorsError !== null) {
-      // If there is an object at the top level, try to extract the new error format.
-      generalCreatibutorsError = {
-        message: creatibutorsError?.message,
-        severity: creatibutorsError?.severity,
-        description: creatibutorsError?.description,
-      };
-    }
+  let className = "";
+  if (creatibutorsError) {
+    className =
+      typeof creatibutorsError !== "string" ? creatibutorsError.severity : "error";
+  }
 
-    const isContributors = schema === "contributors";
-    const totalCount = creatibutorsList.length;
+  // Check if there is a general error (since there can also be errors for specific creatibutors).
+  let generalCreatibutorsError;
+  if (typeof creatibutorsError === "string") {
+    // If there is a string at the top level, it means that this is a general error.
+    generalCreatibutorsError = creatibutorsError;
+  } else if (typeof creatibutorsError === "object" && creatibutorsError !== null) {
+    // If there is an object at the top level, try to extract the new error format.
+    generalCreatibutorsError = {
+      message: creatibutorsError?.message,
+      severity: creatibutorsError?.severity,
+      description: creatibutorsError?.description,
+    };
+  }
 
-    // Display label for the inline filter placeholder.
-    const type = isContributors ? "contributors" : "authors/creators";
+  const isContributors = schema === "contributors";
+  const totalCount = creatibutorsList.length;
 
-    return (
-      <Overridable
-        id="InvenioRdmRecords.DepositForm.CreatibutorsField.Container"
-        labelIcon={labelIcon}
-        label={label}
-        roleOptions={roleOptions}
-        schema={schema}
-        addLabel={modal.addLabel}
-        editLabel={modal.editLabel}
-        addButtonLabel={addButtonLabel}
-        addButtonHelpText={addButtonHelpText}
-        className={className}
-      >
-        <CreatibutorsItemContext.Provider value={this.getItemContextValue()}>
-          <DndProvider backend={HTML5Backend}>
-            <Form.Field required={schema === "creators"} className={className}>
-              <FieldLabel htmlFor={fieldPath} icon={labelIcon} label={label} />
+  // Display label for the inline filter placeholder.
+  const type = isContributors ? "contributors" : "authors/creators";
 
-              {totalCount > 0 && (
-                <CreatibutorsInlinePanel
-                  list={creatibutorsList}
-                  keyPrefix={fieldPath}
-                  type={type}
-                  creatibutorErrors={
-                    creatibutorsError && typeof creatibutorsError !== "string"
-                      ? creatibutorsError
-                      : undefined
-                  }
-                  removeCreatibutor={this.stableRemove}
-                  replaceCreatibutor={this.stableReplace}
-                  moveCreatibutor={this.stableMove}
-                />
-              )}
+  return (
+    <Overridable
+      id="InvenioRdmRecords.DepositForm.CreatibutorsField.Container"
+      labelIcon={labelIcon}
+      label={label}
+      roleOptions={roleOptions}
+      schema={schema}
+      addLabel={modal.addLabel}
+      editLabel={modal.editLabel}
+      addButtonLabel={addButtonLabel}
+      addButtonHelpText={addButtonHelpText}
+      className={className}
+    >
+      <CreatibutorsItemContext.Provider value={itemContextValue}>
+        <DndProvider backend={HTML5Backend}>
+          <Form.Field required={schema === "creators"} className={className}>
+            <FieldLabel htmlFor={fieldPath} icon={labelIcon} label={label} />
 
-              <div className="creatibutors-action-bar mt-15">
-                <CreatibutorsModal
-                  onCreatibutorChange={this.handleOnCreatibutorChange}
-                  action="add"
-                  addLabel={modal.addLabel}
-                  editLabel={modal.editLabel}
-                  roleOptions={this.getSortedRoleOptions()}
-                  schema={schema}
-                  autocompleteNames={autocompleteNames}
-                  serializeSuggestions={serializeSuggestions}
-                  serializeCreatibutor={serializeCreatibutor}
-                  deserializeCreatibutor={deserializeCreatibutor}
-                  trigger={
-                    <Button
-                      type="button"
-                      icon
-                      labelPosition="left"
-                      className={className}
-                    >
-                      <Icon name="add" />
-                      {addButtonLabel}
-                    </Button>
-                  }
-                />
+            {totalCount > 0 && (
+              <CreatibutorsInlinePanel
+                list={creatibutorsList}
+                keyPrefix={fieldPath}
+                type={type}
+                creatibutorErrors={
+                  creatibutorsError && typeof creatibutorsError !== "string"
+                    ? creatibutorsError
+                    : undefined
+                }
+                removeCreatibutor={stableRemove}
+                replaceCreatibutor={stableReplace}
+                moveCreatibutor={stableMove}
+              />
+            )}
 
+            <div className="creatibutors-action-bar mt-15">
+              <CreatibutorsModal
+                onCreatibutorChange={handleOnCreatibutorChange}
+                action="add"
+                addLabel={modal.addLabel}
+                editLabel={modal.editLabel}
+                roleOptions={sortedRoleOptions}
+                schema={schema}
+                autocompleteNames={autocompleteNames}
+                serializeSuggestions={serializeSuggestions}
+                serializeCreatibutor={serializeCreatibutor}
+                deserializeCreatibutor={deserializeCreatibutor}
+                trigger={
+                  <Button type="button" icon labelPosition="left" className={className}>
+                    <Icon name="add" />
+                    {addButtonLabel}
+                  </Button>
+                }
+              />
+
+              <Overridable id={CREATIBUTORS_FILE_MODAL_ID}>
                 <CreatibutorsFileModal
                   roleOptions={roleOptions}
                   schema={schema}
@@ -234,7 +236,7 @@ class CreatibutorsFieldForm extends Component {
                   serializeSuggestions={serializeSuggestions}
                   serializeCreatibutor={serializeCreatibutor}
                   deserializeCreatibutor={deserializeCreatibutor}
-                  onConfirm={this.handleAddCreatibutorsFromFile}
+                  onConfirm={handleAddCreatibutorsFromFile}
                   trigger={
                     <Button
                       type="button"
@@ -249,31 +251,35 @@ class CreatibutorsFieldForm extends Component {
                     </Button>
                   }
                 />
-              </div>
+              </Overridable>
+            </div>
 
-              {addButtonHelpText && (
-                <label className="helptext">{addButtonHelpText}</label>
-              )}
-              {generalCreatibutorsError && <FeedbackLabel fieldPath={fieldPath} />}
-            </Form.Field>
-          </DndProvider>
-        </CreatibutorsItemContext.Provider>
-      </Overridable>
-    );
-  }
-}
+            {addButtonHelpText && (
+              <label className="helptext">{addButtonHelpText}</label>
+            )}
+            {generalCreatibutorsError && <FeedbackLabel fieldPath={fieldPath} />}
+          </Form.Field>
+        </DndProvider>
+      </CreatibutorsItemContext.Provider>
+    </Overridable>
+  );
+},
+arePropsEqual);
 
-export class CreatibutorsFieldComponent extends Component {
-  // Stable class-instance function so FieldArray never sees a new `component`
-  // reference on unrelated Formik state changes.
-  _renderForm = (formikProps) => (
-    <CreatibutorsFieldForm {...formikProps} {...this.props} />
+export function CreatibutorsFieldComponent(props) {
+  const { fieldPath } = props;
+
+  // Keep a ref to the latest props so that `renderForm` can stay stable: passing a
+  // new `component` to `FieldArray` on every render would remount the whole subtree.
+  const propsRef = useRef(null);
+  propsRef.current = props;
+
+  const renderForm = useCallback(
+    (formikProps) => <CreatibutorsFieldForm {...formikProps} {...propsRef.current} />,
+    []
   );
 
-  render() {
-    const { fieldPath } = this.props;
-    return <FieldArray name={fieldPath} component={this._renderForm} />;
-  }
+  return <FieldArray name={fieldPath} component={renderForm} />;
 }
 
 CreatibutorsFieldForm.propTypes = {
@@ -298,21 +304,6 @@ CreatibutorsFieldForm.propTypes = {
   ...mandatoryFieldCommonProps,
 };
 
-CreatibutorsFieldForm.defaultProps = {
-  autocompleteNames: "search",
-  label: i18next.t("Authors"),
-  labelIcon: "user",
-  modal: {
-    addLabel: i18next.t("Add author"),
-    editLabel: i18next.t("Edit author"),
-  },
-  addButtonLabel: i18next.t("Add author"),
-  addButtonHelpText: undefined,
-  serializeSuggestions: undefined,
-  serializeCreatibutor: undefined,
-  deserializeCreatibutor: undefined,
-};
-
 CreatibutorsFieldComponent.propTypes = {
   addButtonLabel: PropTypes.string,
   addButtonHelpText: PropTypes.string,
@@ -327,22 +318,6 @@ CreatibutorsFieldComponent.propTypes = {
   serializeCreatibutor: PropTypes.func,
   deserializeCreatibutor: PropTypes.func,
   ...mandatoryFieldCommonProps,
-};
-
-CreatibutorsFieldComponent.defaultProps = {
-  autocompleteNames: "search",
-  label: undefined,
-  labelIcon: undefined,
-  roleOptions: undefined,
-  modal: {
-    addLabel: i18next.t("Add author"),
-    editLabel: i18next.t("Edit author"),
-  },
-  addButtonLabel: i18next.t("Add author"),
-  addButtonHelpText: undefined,
-  serializeSuggestions: undefined,
-  serializeCreatibutor: undefined,
-  deserializeCreatibutor: undefined,
 };
 
 export const CreatibutorsField = showHideOverridable(

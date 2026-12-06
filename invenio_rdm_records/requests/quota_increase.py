@@ -45,7 +45,7 @@ class AcceptAction(actions.AcceptAction):
             "quota_size": QUOTA_SIZE * 1000000000,
             "max_file_size": QUOTA_SIZE * 1000000000,
         }
-        records_service.set_quota(system_identity, DRAFT, data)
+        records_service.set_quota(system_identity, DRAFT, data, uow=uow)
 
         super().execute(identity, uow)
 
@@ -88,8 +88,8 @@ def get_request_type(app):
     """Return the quota increase request type from config.
 
     This function is only used to register the request type via the
-    ``invenio_requests.types`` entrypoint, and allow to customize the request type
-    class via the ``RDM_QUOTA_INCREASE_REQUEST_CLS`` application config.
+    `invenio_requests.types` entrypoint, and allow to customize the request type
+    class via the `RDM_QUOTA_INCREASE_REQUEST_CLS` application config.
     """
     if not app:
         return

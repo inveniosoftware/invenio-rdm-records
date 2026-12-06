@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2019-2026 CERN.
 # SPDX-FileCopyrightText: 2019 Northwestern University.
-# SPDX-FileCopyrightText: 2021-2025 Graz University of Technology.
+# SPDX-FileCopyrightText: 2021-2026 Graz University of Technology.
 # SPDX-FileCopyrightText: 2023 TU Wien.
 # SPDX-FileCopyrightText: 2025-2026 University of Münster.
 # SPDX-License-Identifier: MIT
@@ -50,11 +50,11 @@ RDM_RECORDS_USER_FIXTURE_PASSWORDS = {"admin@inveniosoftware.org": None}
 """Overrides for the user fixtures' passwords.
 
 The password set for a user fixture in this dictionary overrides the
-password set in the ``users.yaml`` file. This can be used to set custom
+password set in the `users.yaml` file. This can be used to set custom
 passwords for the fixture users (of course, this has to be configured
 before the fixtures are installed, e.g. by setting up the services).
-If ``None`` or an empty string is configured in this dictionary, then the
-password from ``users.yaml`` will be used. If that is also absent, a password
+If `None` or an empty string is configured in this dictionary, then the
+password from `users.yaml` will be used. If that is also absent, a password
 will be generated randomly.
 """
 
@@ -101,6 +101,7 @@ RDM_RECORDS_IDENTIFIERS_SCHEMES = {
     "ean13": {"label": _("EAN13"), "validator": idutils.is_ean13, "datacite": "EAN13"},
     "eissn": {"label": _("EISSN"), "validator": idutils.is_issn, "datacite": "EISSN"},
     "grid": {"label": _("GRID"), "validator": always_valid, "datacite": "GRID"},
+    "hal": {"label": _("HAL"), "validator": idutils.is_hal, "datacite": "Other"},
     "handle": {
         "label": _("Handle"),
         "validator": idutils.is_handle,
@@ -204,23 +205,23 @@ case the user selects "Yes" on the checklist item.
 
 Example config value:
 
-.. code-block:: python
-
-    RDM_IMMEDIATE_RECORD_DELETION_CHECKLIST = [
-        {
-            "label": _("I want to change the metadata (title, description, etc.)"),
-            "message": _(
-                "You can edit the metadata of a published record at any time."
-            ),
-        },
-        {
-            "label": _("I forgot to submit to a community"),
-            "message": _(
-                "You can submit a published record to a community by going to the "
-                "record landing page and selecting the cog in the communities sidebar."
-            ),
-        },
-    ]
+```python
+RDM_IMMEDIATE_RECORD_DELETION_CHECKLIST = [
+    {
+        "label": _("I want to change the metadata (title, description, etc.)"),
+        "message": _(
+            "You can edit the metadata of a published record at any time."
+        ),
+    },
+    {
+        "label": _("I forgot to submit to a community"),
+        "message": _(
+            "You can submit a published record to a community by going to the "
+            "record landing page and selecting the cog in the communities sidebar."
+        ),
+    },
+]
+```
 """
 
 RDM_REQUEST_RECORD_DELETION_ENABLED = False
@@ -246,19 +247,19 @@ RDM_IMMEDIATE_FILE_MODIFICATION_POLICIES = [FileModificationAdminPolicy()]
 
 To enable users to modify the files of their records, configure as:
 
-.. code-block:: python
-
-    from invenio_rdm_records.services.request_policies import (
-        FileModificationGracePeriodPolicy,
-        FileModificationAdminPolicy,
-    )
-    RDM_IMMEDIATE_FILE_MODIFICATION_POLICIES = [
-        FileModificationGracePeriodPolicy(),
-        FileModificationAdminPolicy(),
-    ]
+```python
+from invenio_rdm_records.services.request_policies import (
+    FileModificationGracePeriodPolicy,
+    FileModificationAdminPolicy,
+)
+RDM_IMMEDIATE_FILE_MODIFICATION_POLICIES = [
+    FileModificationGracePeriodPolicy(),
+    FileModificationAdminPolicy(),
+]
+```
 
 Also check whether you also want to pass a custom grace period or change
-``RDM_FILE_MODIFICATION_PERIOD``.
+`RDM_FILE_MODIFICATION_PERIOD`.
 
 Policies are executed in order and the first one to return True is used
 as the policy for the record. As such, policies should be specified from most
@@ -293,16 +294,16 @@ RDM_IMMEDIATE_QUOTA_INCREASE_POLICIES = []
 
 To enable users and admins to increase the quota for drafts, configure as:
 
-.. code-block:: python
-
-    from invenio_rdm_records.services.request_policies import (
-        QuotaIncreaseAdminPolicy,
-        QuotaIncreasePolicy,
-    )
-    RDM_IMMEDIATE_QUOTA_INCREASE_POLICIES = [
-        QuotaIncreasePolicy(),
-        QuotaIncreaseAdminPolicy(),
-    ]
+```python
+from invenio_rdm_records.services.request_policies import (
+    QuotaIncreaseAdminPolicy,
+    QuotaIncreasePolicy,
+)
+RDM_IMMEDIATE_QUOTA_INCREASE_POLICIES = [
+    QuotaIncreasePolicy(),
+    QuotaIncreaseAdminPolicy(),
+]
+```
 
 Policies are executed in order and the first one to return True is used
 as the policy for the record. As such, policies should be specified from most
@@ -373,20 +374,6 @@ RDM_FACETS = {
         "facet": facets.subject,
         "ui": {
             "field": "subjects.subject",
-        },
-    },
-    # subject_nested is deprecated and should be removed.
-    # subject_combined does require a pre-existing change to indexed documents,
-    # so it's unclear if a direct replacement is right.
-    # Keeping it around until v13 might be better. On the flipside it is an incorrect
-    # facet...
-    "subject_nested": {
-        "facet": facets.subject_nested,
-        "ui": {
-            "field": "subjects.scheme",
-            "childAgg": {
-                "field": "subjects.subject",
-            },
         },
     },
     "subject_combined": {
@@ -490,18 +477,18 @@ RDM_SEARCH = {
 
 The configuration has four possible keys:
 
-- ``facets`` - A list of facet names which must have been defined in
-  ``RDM_FACETS``.
-- ``sort`` -  A list of sort option names which must have been defined in
-  ``RDM_SORT_OPTIONS``.
-- ``sort_default`` - The default sort option when a query is provided. Must be
+- `facets` - A list of facet names which must have been defined in
+  `RDM_FACETS`.
+- `sort` -  A list of sort option names which must have been defined in
+  `RDM_SORT_OPTIONS`.
+- `sort_default` - The default sort option when a query is provided. Must be
   a single sort option name which must have been defined in
-  ``RDM_SORT_OPTIONS``. If not provided, will use the first element of
-  the ``sort`` list.
-- ``sort_default_no_query`` - The default sort option when no query is
+  `RDM_SORT_OPTIONS`. If not provided, will use the first element of
+  the `sort` list.
+- `sort_default_no_query` - The default sort option when no query is
   provided. Must be a single sort option name which must have been defined in
-  ``RDM_SORT_OPTIONS``. If not provided, will use the second element of
-  the ``sort`` list.
+  `RDM_SORT_OPTIONS`. If not provided, will use the second element of
+  the `sort` list.
 """
 
 RDM_SEARCH_DRAFTS = {
@@ -598,7 +585,7 @@ This name is stored in the database and used in the REST API in order to
 identify the given provider and client.
 
 The name is further used to configure the desired persistent identifiers (see
-``RDM_PERSISTENT_IDENTIFIERS`` below)
+`RDM_PERSISTENT_IDENTIFIERS` below)
 """
 
 RDM_PERSISTENT_IDENTIFIERS = {
@@ -622,12 +609,12 @@ RDM_PERSISTENT_IDENTIFIERS = {
 }
 """The configured persistent identifiers for records.
 
-.. code-block:: python
-
-    "<scheme>": {
-        "providers": ["<default-provider-name>", "<provider-name>", ...],
-        "required": True/False,
-    }
+```python
+"<scheme>": {
+    "providers": ["<default-provider-name>", "<provider-name>", ...],
+    "required": True/False,
+}
+```
 """
 
 RDM_PARENT_PERSISTENT_IDENTIFIER_PROVIDERS = [
@@ -688,16 +675,16 @@ DATACITE_TEST_MODE = True
 DATACITE_FORMAT = "{prefix}/{id}"
 """A string used for formatting the DOI or a callable.
 
-If set to a string, you can used ``{prefix}`` and ``{id}`` inside the string.
+If set to a string, you can used `{prefix}` and `{id}` inside the string.
 
 You can also provide a callable instead:
 
-.. code-block:: python
+```python
+def make_doi(prefix, record):
+    return f"{prefix}/{record.pid.pid_value}"
 
-    def make_doi(prefix, record):
-        return f"{prefix}/{record.pid.pid_value}"
-
-    DATACITE_FORMAT = make_doi
+DATACITE_FORMAT = make_doi
+```
 """
 
 DATACITE_DATACENTER_SYMBOL = ""
@@ -739,16 +726,16 @@ CROSSREF_TEST_MODE = True
 CROSSREF_FORMAT = "{prefix}/{id}"
 """A string used for formatting the DOI or a callable.
 
-If set to a string, you can used ``{prefix}`` and ``{id}`` inside the string.
+If set to a string, you can used `{prefix}` and `{id}` inside the string.
 
 You can also provide a callable instead:
 
-.. code-block:: python
+```python
+def make_doi(prefix, record):
+    return f"{prefix}/{record.pid.pid_value}"
 
-    def make_doi(prefix, record):
-        return f"{prefix}/{record.pid.pid_value}"
-
-    CROSSREF_FORMAT = make_doi
+CROSSREF_FORMAT = make_doi
+```
 """
 
 #
@@ -757,33 +744,33 @@ You can also provide a callable instead:
 RDM_NAMESPACES = {}
 """Custom fields namespaces.
 
-.. code-block:: python
-
-    {<namespace>: <uri>, ...}
+```python
+{<namespace>: <uri>, ...}
+```
 
 For example:
 
-.. code-block:: python
-
-    {
-        "cern": "https://cern.ch/terms",
-        "dwc": "http://rs.tdwg.org/dwc/terms/"
-    }
+```python
+{
+    "cern": "https://cern.ch/terms",
+    "dwc": "http://rs.tdwg.org/dwc/terms/"
+}
+```
 
 """
 
 RDM_CUSTOM_FIELDS = []
 """Records custom fields definition.
 
-.. code-block:: python
-
-    [<custom-field-class-type>, <custom-field-class-type>, ...]
+```python
+[<custom-field-class-type>, <custom-field-class-type>, ...]
+```
 
 For example:
 
-.. code-block:: python
-
-    [TextCF(name="experiment"), ...]
+```python
+[TextCF(name="experiment"), ...]
+```
 """
 
 RDM_CUSTOM_FIELDS_UI = []
@@ -791,44 +778,44 @@ RDM_CUSTOM_FIELDS_UI = []
 
 Of the shape:
 
-.. code-block:: python
+```python
+[{
+    section: <section_name>,
+    fields: [
+        {
+            field: "path-to-field",  # this should be validated against the defined fields in `RDM_CUSTOM_FIELDS`
+            ui_widget: "<ui-widget-name>",  # predefined or user defined ui widget
+            props: {
+                label:"<ui-label-to-display>",
+                placeholder:"<placeholder-passed-to-widget>",
+                icon:"<icon-passed-to-widget>",
+                description:"<description-passed-to-widget>",
+            }
+        },
+    ],
 
-    [{
-        section: <section_name>,
-        fields: [
-            {
-                field: "path-to-field",  # this should be validated against the defined fields in `RDM_CUSTOM_FIELDS`
-                ui_widget: "<ui-widget-name>",  # predefined or user defined ui widget
-                props: {
-                    label:"<ui-label-to-display>",
-                    placeholder:"<placeholder-passed-to-widget>",
-                    icon:"<icon-passed-to-widget>",
-                    description:"<description-passed-to-widget>",
-                }
-            },
-        ],
-
-        # ...
-    }]
+    # ...
+}]
+```
 
 For example:
 
-.. code-block:: python
-
-    [{
-        "section": "CERN Experiment"
-        "fields" : [{
-            field: "experiment",  # this should be validated against the defined fields in `RDM_CUSTOM_FIELDS`
-            ui_widget: "CustomTextField",  # user defined widget in my-site
-            props: {
-                label: "Experiment",
-                placeholder: "Type an experiment...",
-                icon: "pencil",
-                description: "You should fill this field with one of the experiments e.g LHC, ATLAS etc.",
-            }
-        },
-        ...
-    }]
+```python
+[{
+    "section": "CERN Experiment"
+    "fields" : [{
+        field: "experiment",  # this should be validated against the defined fields in `RDM_CUSTOM_FIELDS`
+        ui_widget: "CustomTextField",  # user defined widget in my-site
+        props: {
+            label: "Experiment",
+            placeholder: "Type an experiment...",
+            icon: "pencil",
+            description: "You should fill this field with one of the experiments e.g LHC, ATLAS etc.",
+        }
+    },
+    ...
+}]
+```
 """
 
 # Feature flag to enable/disable Resource access tokens (RATs)
@@ -888,7 +875,11 @@ RDM_FILES_DEFAULT_MAX_FILE_SIZE = 10 * (10**9)  # 10 GB
 """Default maximum file size for a bucket in bytes for files."""
 
 RDM_FILES_DEFAULT_MAX_ADDITIONAL_QUOTA_SIZE = 0
-"""Default additional quota size for a bucket in bytes for files."""
+"""Default max additional quota in bytes a user can get across their records.
+
+Can be overridden per user via ``RDMUserQuota.max_additional_quota_size``
+(e.g. ``POST /api/users/<id>/quota``).
+"""
 
 RDM_DATACITE_FUNDER_IDENTIFIERS_PRIORITY = ("ror", "doi", "grid", "isni", "gnd")
 """Priority of funder identifiers types to be used for DataCite serialization."""
@@ -953,8 +944,14 @@ RDM_RECORDS_ALLOW_RESTRICTION_AFTER_GRACE_PERIOD = False
 RDM_RECORDS_REQUIRE_SECRET_LINKS_EXPIRATION = False
 """Whether share access links require an expiration date to be set or not."""
 
+RDM_RECORDS_CONTAINER_ENABLED = True
+"""Flag to enable/disable the container (e.g. ZIP) listing and extraction endpoints."""
+
 RDM_RECORDS_CONTAINER_EXTENSIONS = [".zip"]
 """List of file extensions for container files.
 Experimental, this config can later be removed."""
 
 RDM_RECORD_FILE_EXTRACTORS = [ZipExtractor()]
+
+NOTIFICATIONS_SHOW_EMOJIS = True
+"""Whether to show emojis in notification email subject lines."""

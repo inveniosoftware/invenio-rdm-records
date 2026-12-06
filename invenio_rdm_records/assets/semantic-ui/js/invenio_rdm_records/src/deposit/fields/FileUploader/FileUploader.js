@@ -3,7 +3,7 @@
  * SPDX-FileCopyrightText: 2020-2022 Northwestern University.
  * SPDX-FileCopyrightText: 2022 Graz University of Technology.
  * SPDX-FileCopyrightText: 2022 TU Wien.
- * SPDX-FileCopyrightText: 2024-2025 KTH Royal Institute of Technology.
+ * SPDX-FileCopyrightText: 2024-2026 KTH Royal Institute of Technology.
  * SPDX-License-Identifier: MIT
  */
 
@@ -13,7 +13,7 @@ import _get from "lodash/get";
 import _isEmpty from "lodash/isEmpty";
 import _map from "lodash/map";
 import PropTypes from "prop-types";
-import React, { useState } from "react";
+import { useState } from "react";
 import { Button, Grid, Icon, Message, Modal } from "semantic-ui-react";
 import { UploadState } from "../../state/reducers/files";
 import { FileUploaderArea } from "./FileUploaderArea";
@@ -21,6 +21,7 @@ import { FileUploaderToolbar } from "./FileUploaderToolbar";
 import { NewVersionButton } from "../../controls/NewVersionButton";
 import { EditFilesAccordion } from "./EditFilesAccordion";
 import { QuotaManager } from "./QuotaManager/QuotaManager";
+import { useQuotaManager } from "./QuotaManager/useQuotaManager";
 import { humanReadableBytes } from "react-invenio-forms";
 import Overridable from "react-overridable";
 import { getFilesList } from "./utils";
@@ -28,25 +29,39 @@ import { getFilesList } from "./utils";
 // NOTE: This component has to be a function component to allow
 //       the `useFormikContext` hook.
 export const FileUploaderComponent = ({
-  config,
-  files,
-  isDraftRecord,
-  hasParentRecord,
-  quota,
-  permissions,
-  record,
+  config = undefined,
+  files = undefined,
+  isDraftRecord = true,
+  hasParentRecord = false,
+  quota = {
+    maxFiles: 5,
+    maxStorage: 10 ** 10,
+  },
+  permissions = undefined,
+  record = undefined,
   uploadFiles,
   deleteFile,
   importParentFiles,
-  importButtonIcon,
-  importButtonText,
-  isFileImportInProgress,
-  decimalSizeDisplay,
-  filesLocked,
-  allowEmptyFiles,
-  fileModification,
-  ...uiProps
+  importButtonIcon = "sync",
+  importButtonText = i18next.t("Import files"),
+  isFileImportInProgress = false,
+  decimalSizeDisplay = true,
+  filesLocked = false,
+  allowEmptyFiles = true,
+  fileModification = {},
+  dragText = i18next.t("Drag and drop files"),
+  uploadButtonIcon = "upload",
+  uploadButtonText = i18next.t("Upload files"),
+  fileActions = undefined,
+  ...restProps
 }) => {
+  const uiProps = {
+    ...restProps,
+    dragText,
+    uploadButtonIcon,
+    uploadButtonText,
+    fileActions,
+  };
   // We extract the working copy of the draft stored as `values` in formik
   const { values: formikDraft, errors, initialErrors } = useFormikContext();
   const { filesList, filesNamesSet, filesSize } = getFilesList(files);
@@ -56,10 +71,13 @@ export const FileUploaderComponent = ({
 
   const filesEnabled = _get(formikDraft, "files.enabled", false);
   const [warningMsg, setWarningMsg] = useState();
-  const [showQuotaSection, setShowQuotaSection] = useState(false);
-  const [additionalQuota, _setAdditionalQuota] = useState(
-    quota.quotaIncrease?.additionalStorage / Math.pow(10, 9) || 0
-  );
+  const {
+    additionalQuota,
+    quotaInGB,
+    setAdditionalQuota,
+    showQuotaSection,
+    toggleQuotaSection,
+  } = useQuotaManager(quota, filesSize);
   const lockFileUploader = !isDraftRecord && filesLocked;
   const dropzoneParams = {
     preventDropOnDocument: true,
@@ -178,42 +196,6 @@ export const FileUploaderComponent = ({
 
   const displayImportBtn =
     filesEnabled && isDraftRecord && hasParentRecord && !filesList.length;
-
-  const toggleQuotaSection = () => {
-    setShowQuotaSection(!showQuotaSection);
-  };
-
-  // rescale quota from bytes to GB, as user input requires GB
-  const quotaInGB = Object.keys(quota.quotaIncrease).reduce((obj, key) => {
-    if (typeof quota["quotaIncrease"][key] === "number") {
-      obj[key] = quota["quotaIncrease"][key] / Math.pow(10, 9);
-    } else {
-      obj[key] = quota["quotaIncrease"][key];
-    }
-    return obj;
-  }, {});
-
-  const setAdditionalQuota = (value) => {
-    // if a user uploads a file without publishing, we can't get the minAdditional
-    // from the backend, so we use the filesSize directly in this case
-    const additionalFilesSize =
-      Math.ceil(filesSize / Math.pow(10, 9)) - quotaInGB["defaultStorage"];
-    const minAdditional = Math.max(
-      quotaInGB["minAdditionalQuotaValue"],
-      additionalFilesSize
-    );
-    const maxAdditional = quotaInGB["maxAdditionalQuotaValue"];
-
-    if (value < minAdditional) {
-      _setAdditionalQuota(minAdditional);
-    } else if (minAdditional <= value && value <= maxAdditional) {
-      _setAdditionalQuota(value);
-    } else if (value > maxAdditional) {
-      _setAdditionalQuota(maxAdditional);
-    } else if (isNaN(value)) {
-      _setAdditionalQuota(minAdditional);
-    }
-  };
 
   return (
     <Overridable
@@ -367,6 +349,7 @@ export const FileUploaderComponent = ({
                       permissions={permissions}
                       fileModification={fileModification}
                       draft={formikDraft}
+                      allowExternalDoiVersions={config.allow_external_doi_versions}
                     />
                   </Grid.Column>
                 </Grid.Row>
@@ -379,6 +362,7 @@ export const FileUploaderComponent = ({
                         onError={() => {}}
                         className="right-floated"
                         disabled={!permissions.can_new_version}
+                        allowExternalDoiVersions={config.allow_external_doi_versions}
                       />
                       <p className="display-inline-block mt-5">
                         <Icon name="info circle" size="large" />
@@ -419,6 +403,7 @@ const fileDetailsShape = PropTypes.objectOf(
     progressPercentage: PropTypes.number,
     checksum: PropTypes.string,
     links: PropTypes.object,
+    mimetype: PropTypes.string,
     cancelUploadFn: PropTypes.func,
     state: PropTypes.oneOf(Object.values(UploadState)),
     enabled: PropTypes.bool,
@@ -450,27 +435,5 @@ FileUploaderComponent.propTypes = {
   permissions: PropTypes.object,
   allowEmptyFiles: PropTypes.bool,
   fileModification: PropTypes.object,
-};
-
-FileUploaderComponent.defaultProps = {
-  permissions: undefined,
-  config: undefined,
-  files: undefined,
-  record: undefined,
-  isFileImportInProgress: false,
-  dragText: i18next.t("Drag and drop files"),
-  isDraftRecord: true,
-  hasParentRecord: false,
-  quota: {
-    maxFiles: 5,
-    maxStorage: 10 ** 10,
-  },
-  uploadButtonIcon: "upload",
-  uploadButtonText: i18next.t("Upload files"),
-  importButtonIcon: "sync",
-  importButtonText: i18next.t("Import files"),
-  decimalSizeDisplay: true,
-  filesLocked: false,
-  allowEmptyFiles: true,
-  fileModification: {},
+  fileActions: PropTypes.func,
 };

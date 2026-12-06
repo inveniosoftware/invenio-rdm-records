@@ -7,8 +7,8 @@
 
 [project]
 name = "invenio-rdm-records"
-description = "InvenioRDM module for the communities feature."
-readme = "README.rst"
+description = "InvenioRDM module for records: DataCite-based data model, drafts, files, PIDs, access and services."
+readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 authors = [{ name = "CERN", email = "info@inveniosoftware.org" }]
@@ -24,25 +24,22 @@ dependencies = [
   "dcxml>=0.1.2,<1.0.0",
   "faker>=2.0.3",
   "flask-iiif>=2.0.0,<3.0.0",
-  "invenio-administration>=7.0.0,<8.0.0",
-  "invenio-audit-logs>=4.0.0,<5.0.0",
+  "invenio-administration>=8.0.0,<9.0.0",
+  "invenio-audit-logs>=5.0.0,<6.0.0",
   "invenio-base>=2.3.0,<3.0.0",
-  "invenio-checks>=12.0.0,<13.0.0",
-  "invenio-collections>=10.0.0,<11.0.0",
-  "invenio-communities>=29.0.0,<30.0.0",
-  "invenio-drafts-resources>=11.0.0,<12.0.0",
+  "invenio-checks>=13.0.0,<14.0.0",
+  "invenio-collections>=11.0.0,<12.0.0",
+  "invenio-communities>=30.0.0,<31.0.0",
+  "invenio-drafts-resources>=12.0.0,<13.0.0",
   "invenio-i18n>=4.0.0,<5.0.0",
-  "invenio-jobs>=11.0.0,<12.0.0",
+  "invenio-jobs>=12.0.0,<13.0.0",
   "invenio-oaiserver>=6.0.0,<7.0.0",
   "invenio-oauth2server>=6.0.0,<7.0.0",
   "invenio-records-resources>=11.0.0,<12.0.0",
   "invenio-stats>=7.0.0,<8.0.0",
-  "invenio-vocabularies>=14.0.0,<15.0.0",
-  "nameparser>=1.1.1",
+  "invenio-vocabularies>=15.0.0,<16.0.0",
   "pycountry>=22.3.5",
-  "pydash>=6.0.0,<7.0.0",
   "python-slugify>=8.0.1",
-  "pytz>=2020.4",
   "pyyaml>=5.4.0",
 ]
 dynamic = ["version"]
@@ -168,7 +165,6 @@ tests = [
   "pytest-black>=0.6.0",
   "pytest-invenio>=4.0.0,<5.0.0",
   "pytest-mock>=1.6.0",
-  "sphinx>=4.5.0",
   "tripoli>=2.0.0",
 ]
 
@@ -227,7 +223,7 @@ profile = "black"
 add_ignore = "D401,D403"
 
 [tool.pytest.ini_options]
-addopts = '--black --isort --pydocstyle --doctest-glob="*.rst" --doctest-modules --cov=invenio_rdm_records --cov-report=term-missing'
+addopts = '--black --isort --pydocstyle --doctest-modules --cov=invenio_rdm_records --cov-report=term-missing'
 filterwarnings = ["ignore::marshmallow.warnings.RemovedInMarshmallow4Warning"]
 testpaths = "tests invenio_rdm_records"
 live_server_scope = "module"

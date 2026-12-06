@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2021 Graz University of Technology.
+# SPDX-FileCopyrightText: 2026 CERN.
 # SPDX-License-Identifier: MIT
 
 """Dublin Core based Schema for Invenio RDM Records."""
@@ -7,8 +8,10 @@ import bleach
 import idutils
 from flask_resources.serializers import BaseSerializerSchema
 from invenio_base import invenio_url_for
+from invenio_i18n import get_locale
+from invenio_records.dictutils import dict_lookup
 from marshmallow import fields, missing
-from pydash import py_
+from marshmallow_utils.fields.babel import gettext_from_dict
 
 from ..schemas import CommonFieldsMixin
 from ..ui.schema import current_default_locale
@@ -18,11 +21,11 @@ from ..utils import get_vocabulary_props
 class DublinCoreSchema(BaseSerializerSchema, CommonFieldsMixin):
     """Schema for Dublin Core in JSON.
 
-    The identifier handling behavior is determined by the schema's ``context``,
-    particularly by the values ``urlize_identifiers`` and ``prefix_identifier_schemes``.
+    The identifier handling behavior is determined by the schema's `context`,
+    particularly by the values `urlize_identifiers` and `prefix_identifier_schemes`.
     Both of them are expected to be boolean values, and determine whether or not
     identifiers should be transformed into URLs if possible (like DOIs), and/or
-    whether the scheme should be used as prefix (i.e. ``{scheme}:{identifier}``)
+    whether the scheme should be used as prefix (i.e. `{scheme}:{identifier}`)
     for the identifier as fallback.
     """
 
@@ -46,13 +49,13 @@ class DublinCoreSchema(BaseSerializerSchema, CommonFieldsMixin):
     formats = fields.Method("get_formats")
 
     def _transform_identifier(self, identifier, scheme):
-        """Transform the raw identifier according to the rules in the ``context``.
+        """Transform the raw identifier according to the rules in the `context`.
 
         If the identifier can be turned into a URL (like DOIs and handles) and the
-        ``context`` doesn't have a falsy ``urlize_identifiers`` value, it will
+        `context` doesn't have a falsy `urlize_identifiers` value, it will
         be turned into a URL.
-        Otherwise, and if the ``context`` has a truthy value for
-        ``prefix_identifier_schemes``, the identifier will be prefixed with its scheme
+        Otherwise, and if the `context` has a truthy value for
+        `prefix_identifier_schemes`, the identifier will be prefixed with its scheme
         if it isn't prefixed yet.
         As a last resort, the original identifier will be returned as is.
         """
@@ -118,7 +121,7 @@ class DublinCoreSchema(BaseSerializerSchema, CommonFieldsMixin):
         """Get rights."""
         rights = []
 
-        access_right = py_.get(obj, "access.status")
+        access_right = dict_lookup(obj, "access.status", default=None)
         if access_right:
             if access_right == "metadata-only":
                 access_right = "closed"
@@ -126,7 +129,11 @@ class DublinCoreSchema(BaseSerializerSchema, CommonFieldsMixin):
             rights.append(f"info:eu-repo/semantics/{access_right}Access")
 
         for right in obj.get("metadata", {}).get("rights", []):
-            rights.append(right.get("title").get(current_default_locale()))
+            rights.append(
+                gettext_from_dict(
+                    right.get("title"), get_locale(), current_default_locale()
+                )
+            )
             if right.get("id"):
                 license_url = right.get("props", {}).get("url")
                 if license_url:
@@ -142,11 +149,11 @@ class DublinCoreSchema(BaseSerializerSchema, CommonFieldsMixin):
         """Get dates."""
         dates = []
 
-        publication_date = py_.get(obj, "metadata.publication_date")
+        publication_date = dict_lookup(obj, "metadata.publication_date", default=None)
         if publication_date:
             dates.append(publication_date)
 
-        access_right = py_.get(obj, "access.status")
+        access_right = dict_lookup(obj, "access.status", default=None)
         if access_right == "embargoed":
             date = obj["access"]["embargo"]["until"]
             dates.append(f"info:eu-repo/date/embargoEnd/{date}")
@@ -188,7 +195,7 @@ class DublinCoreSchema(BaseSerializerSchema, CommonFieldsMixin):
 
     def get_types(self, obj):
         """Get resource type."""
-        resource_type_id = py_.get(obj, "metadata.resource_type.id")
+        resource_type_id = dict_lookup(obj, "metadata.resource_type.id", default=None)
         if not resource_type_id:
             return missing
 

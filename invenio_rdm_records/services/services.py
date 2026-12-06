@@ -14,6 +14,7 @@ from flask import current_app
 from invenio_access.permissions import system_identity, system_user_id
 from invenio_accounts.models import User
 from invenio_db import db
+from invenio_drafts_resources.resources.records.errors import DraftNotCreatedError
 from invenio_drafts_resources.services.records import RecordService
 from invenio_drafts_resources.services.records.uow import ParentRecordCommitOp
 from invenio_i18n import lazy_gettext as _
@@ -65,6 +66,15 @@ class RDMRecordService(RecordService):
         self._access = access_service
         self._pids = pids_service
         self._review = review_service
+        self._schema_tombstone = ServiceSchemaWrapper(
+            self, schema=self.config.schema_tombstone
+        )
+        self._schema_quota = ServiceSchemaWrapper(self, schema=self.config.schema_quota)
+        self._schema_user_quota = ServiceSchemaWrapper(
+            self,
+            # fall back for custom service configs that don't define it
+            schema=getattr(self.config, "schema_user_quota", self.config.schema_quota),
+        )
 
     #
     # Subservices
@@ -103,12 +113,17 @@ class RDMRecordService(RecordService):
     @property
     def schema_tombstone(self):
         """Schema for tombstone information."""
-        return ServiceSchemaWrapper(self, schema=self.config.schema_tombstone)
+        return self._schema_tombstone
 
     @property
     def schema_quota(self):
         """Returns the featured data schema instance."""
-        return ServiceSchemaWrapper(self, schema=self.config.schema_quota)
+        return self._schema_quota
+
+    @property
+    def schema_user_quota(self):
+        """Returns the user quota schema instance."""
+        return self._schema_user_quota
 
     #
     # Service methods
@@ -690,7 +705,11 @@ class RDMRecordService(RecordService):
 
         If the draft has a "deleted" published record then we return 410.
         """
-        result = super().read_draft(identity, id_, expand=expand)
+        try:
+            result = super().read_draft(identity, id_, expand=expand)
+        except PermissionDeniedError:
+            # Avoid leaking information about the existence of the draft
+            raise DraftNotCreatedError(self.draft_cls.pid.field._pid_type, id_)
         # check that if there is a published deleted record then return 410
         draft = result._record
         if draft.is_published:
@@ -815,13 +834,18 @@ class RDMRecordService(RecordService):
 
         self.require_permission(identity, "manage_quota", record=user)
 
-        data, errors = self.schema_quota.load(
+        data, errors = self.schema_user_quota.load(
             data,
             context={
                 "identity": identity,
             },
             raise_errors=True,
         )
+        # Only touch the user's max additional quota if it was explicitly passed
+        # (``None`` resets it to the configured default)
+        set_max_additional = "max_additional_quota_size" in data
+        max_additional = data.pop("max_additional_quota_size", None)
+
         # Set quota
         if user.id == system_user_id:
             user_quota = None
@@ -835,6 +859,9 @@ class RDMRecordService(RecordService):
             # update user quota
             self._update_quota(user_quota, **data)
 
+        if set_max_additional:
+            user_quota.max_additional_quota_size = max_additional
+
         db.session.add(user_quota)
 
         return True
@@ -846,6 +873,10 @@ class RDMRecordService(RecordService):
             record = self.record_cls.pid.resolve(id_)
         except:
             record = self.draft_cls.pid.resolve(id_, registered_only=False)
+
+        # Lock before the policy reads the user's granted quotas, so that concurrent
+        # increases for the same user cannot all pass the per-user cap
+        RDMUserQuota.lock_user(record.parent.access.owned_by.owner_id)
 
         # The policy checks if the bucket's quota is allowed, so we temporarily
         # set the bucket quota, evaluate the policy and restore the bucket quota

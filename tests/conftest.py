@@ -273,6 +273,10 @@ def app_config(app_config, mock_datacite_client):
     app_config["DATACITE_DATACENTER_SYMBOL"] = "TEST"
     # ...but fake it
     app_config["REQUESTS_REVIEWERS_ENABLED"] = True
+    # GitHub
+    app_config["GITHUB_RELEASE_CLASS"] = (
+        "invenio_rdm_records.services.github.release:RDMGithubRelease"
+    )
 
     app_config["RDM_PERSISTENT_IDENTIFIER_PROVIDERS"] = [
         # DataCite DOI provider with fake client
@@ -2155,6 +2159,34 @@ def curator(UserFixture, community, inviter, app, db):
     curator.create(app, db)
     inviter(curator.id, community.id, "curator")
     return curator
+
+
+@pytest.fixture()
+def reviewer_user(UserFixture, app, db, index_users):
+    """An authenticated user with no community membership, usable as a request reviewer."""
+    u = UserFixture(
+        email="reviewer@inveniosoftware.org",
+        password="reviewer",
+        active=True,
+        confirmed=True,
+    )
+    u.create(app, db)
+    index_users()
+    return u
+
+
+@pytest.fixture()
+def non_community_user(UserFixture, app, db, index_users):
+    """An authenticated user with no community membership and no relation to any request."""
+    u = UserFixture(
+        email="non_community@inveniosoftware.org",
+        password="non_community",
+        active=True,
+        confirmed=True,
+    )
+    u.create(app, db)
+    index_users()
+    return u
 
 
 @pytest.fixture()

@@ -53,9 +53,6 @@ coverage.xml
 # Django stuff:
 *.log
 
-# Sphinx documentation
-docs/_build/
-
 # PyBuilder
 target/
 
@@ -67,7 +64,7 @@ target/
 .vscode/
 *.DS_Store
 
-# pipenv
+# pipenv/uv
 # This project is a library and not an application.
 Pipfile
 Pipfile.lock

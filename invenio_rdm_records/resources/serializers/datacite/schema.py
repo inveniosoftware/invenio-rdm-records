@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2021-2025 CERN.
+# SPDX-FileCopyrightText: 2021-2026 CERN.
 # SPDX-FileCopyrightText: 2021-2025 Northwestern University.
 # SPDX-FileCopyrightText: 2023-2025 Graz University of Technology.
 # SPDX-FileCopyrightText: 2023 Caltech.
@@ -13,11 +13,13 @@ from flask_resources.serializers import BaseSerializerSchema
 from idutils import is_ror
 from invenio_access.permissions import system_identity
 from invenio_base import invenio_url_for
+from invenio_i18n import get_locale
 from invenio_i18n import lazy_gettext as _
+from invenio_records.dictutils import dict_lookup
 from marshmallow import Schema, ValidationError, fields, missing, post_dump, validate
 from marshmallow_utils.fields import SanitizedUnicode
+from marshmallow_utils.fields.babel import gettext_from_dict
 from marshmallow_utils.html import strip_html
-from pydash import py_
 
 from ....proxies import current_rdm_records_service
 from ...serializers.ui.schema import current_default_locale
@@ -207,7 +209,7 @@ class DataCite43Schema(BaseSerializerSchema):
 
     def get_type(self, obj):
         """Get resource type."""
-        resource_type_id = py_.get(obj, "metadata.resource_type.id")
+        resource_type_id = dict_lookup(obj, "metadata.resource_type.id", default=None)
         if not resource_type_id:
             return missing
 
@@ -266,7 +268,7 @@ class DataCite43Schema(BaseSerializerSchema):
 
     def get_publication_year(self, obj):
         """Get publication year from edtf date."""
-        publication_date = py_.get(obj, "metadata.publication_date")
+        publication_date = dict_lookup(obj, "metadata.publication_date", default=None)
         if not publication_date:
             return missing
 
@@ -282,7 +284,7 @@ class DataCite43Schema(BaseSerializerSchema):
 
     def get_dates(self, obj):
         """Get dates."""
-        pub_date = py_.get(obj, "metadata.publication_date")
+        pub_date = dict_lookup(obj, "metadata.publication_date", default=None)
         dates = [{"date": pub_date, "dateType": "Issued"}] if pub_date else []
 
         updated = False
@@ -559,7 +561,11 @@ class DataCite43Schema(BaseSerializerSchema):
 
         rights = obj["metadata"].get("rights", [])
         for right in rights:
-            entry = {"rights": right.get("title", {}).get(current_default_locale())}
+            entry = {
+                "rights": gettext_from_dict(
+                    right.get("title", {}), get_locale(), current_default_locale()
+                )
+            }
 
             id_ = right.get("id")
             if id_:
@@ -692,7 +698,7 @@ class DataCite45Schema(BaseSerializerSchema):
 
     def get_type(self, obj):
         """Get resource type."""
-        resource_type_id = py_.get(obj, "metadata.resource_type.id")
+        resource_type_id = dict_lookup(obj, "metadata.resource_type.id", default=None)
         if not resource_type_id:
             return missing
 
@@ -758,7 +764,7 @@ class DataCite45Schema(BaseSerializerSchema):
 
     def get_publication_year(self, obj):
         """Get publication year from edtf date."""
-        publication_date = py_.get(obj, "metadata.publication_date")
+        publication_date = dict_lookup(obj, "metadata.publication_date", default=None)
         if not publication_date:
             return missing
 
@@ -774,7 +780,7 @@ class DataCite45Schema(BaseSerializerSchema):
 
     def get_dates(self, obj):
         """Get dates."""
-        pub_date = py_.get(obj, "metadata.publication_date")
+        pub_date = dict_lookup(obj, "metadata.publication_date", default=None)
         dates = [{"date": pub_date, "dateType": "Issued"}] if pub_date else []
 
         updated = False
@@ -1041,7 +1047,11 @@ class DataCite45Schema(BaseSerializerSchema):
 
         rights = obj["metadata"].get("rights", [])
         for right in rights:
-            entry = {"rights": right.get("title", {}).get(current_default_locale())}
+            entry = {
+                "rights": gettext_from_dict(
+                    right.get("title", {}), get_locale(), current_default_locale()
+                )
+            }
 
             id_ = right.get("id")
             if id_:
