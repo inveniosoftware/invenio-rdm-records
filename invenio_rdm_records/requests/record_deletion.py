@@ -67,7 +67,7 @@ class CreateAction(actions.CreateAction):
             )
             if "deletion-request" not in vocab.data.get("tags", []):
                 raise ValidationError(invalid_reason_msg)
-        except (PIDDoesNotExistError, NoResultFound):
+        except PIDDoesNotExistError, NoResultFound:
             raise ValidationError(invalid_reason_msg)
 
 
