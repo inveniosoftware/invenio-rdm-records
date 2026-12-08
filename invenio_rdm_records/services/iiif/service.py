@@ -22,7 +22,7 @@ try:
     from wand.image import Image
 
     HAS_IMAGEMAGICK = True
-except (metadata.PackageNotFoundError, ImportError):
+except metadata.PackageNotFoundError, ImportError:
     # ImageMagick notinstalled
     HAS_IMAGEMAGICK = False
 
@@ -57,7 +57,7 @@ def _flatten_on_white(fp):
     """
     try:
         image = PILImage.open(fp)
-    except (PILImage.UnidentifiedImageError, OSError):
+    except PILImage.UnidentifiedImageError, OSError:
         fp.seek(0)
         return fp
 
