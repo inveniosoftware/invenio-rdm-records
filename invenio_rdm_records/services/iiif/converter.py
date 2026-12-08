@@ -45,10 +45,43 @@ class PyVIPSImageConverter(ImageConverter):
 
     default_params = {
         "compression": "jpeg",
-        "Q": 90,
+        "Q": 85,
         "tile_width": 256,
         "tile_height": 256,
+        "bigtiff": True,
     }
+
+    @staticmethod
+    def normalize(image):
+        """Convert to 8-bit sRGB (or greyscale) without metadata, transparency on white.
+
+        JPEG tiles can't hold alpha, CMYK or 16-bit samples, and IIPImage serves stored
+        tiles as-is, so anything else is displayed with wrong colours.
+        """
+        grey = image.bands - image.hasalpha() == 1
+        if image.get_typeof("icc-profile-data"):
+            # Also replaces large embedded profiles, which are copied to every level.
+            image = image.icc_transform(
+                "srgb", embedded=True, intent="perceptual", depth=8
+            )
+        elif image.interpretation not in ("srgb", "b-w") or image.format != "uchar":
+            image = image.colourspace("srgb")
+        if grey:
+            image = image.colourspace("b-w")
+        if image.hasalpha():
+            image = image.flatten(background=[255] * (image.bands - 1))
+        image = image.cast("uchar").copy()
+        # Not needed for display, written to every level, and some IIIF servers
+        # fail to parse what libvips writes back.
+        for field in image.get_fields():
+            if field in (
+                "exif-data",
+                "xmp-data",
+                "iptc-data",
+                "orientation",
+            ) or field.startswith("exif-"):
+                image.remove(field)
+        return image
 
     @staticmethod
     def fp_source(input_file):
@@ -108,6 +141,7 @@ class PyVIPSImageConverter(ImageConverter):
             target = self.fp_target(out_stream)
 
             image = pyvips.Image.new_from_source(source, "", access="sequential")
+            image = self.normalize(image)
             image.tiffsave_target(target, tile=True, pyramid=True, **self.params)
             return True
         except Exception:
