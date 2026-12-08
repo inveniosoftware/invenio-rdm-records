@@ -199,7 +199,7 @@ class IIIFManifestV2Schema(Schema):
         # FIXME: only supports one license
         try:
             return obj["metadata"]["rights"][0]["link"]
-        except (AttributeError, KeyError):
+        except AttributeError, KeyError:
             return missing
 
     def get_metadata(self, obj):

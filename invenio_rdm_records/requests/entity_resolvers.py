@@ -44,7 +44,7 @@ class RDMRecordProxy(RecordProxy):
         draft = None
         try:
             draft = RDMDraft.pid.resolve(pid_value, registered_only=False)
-        except (PIDUnregistered, NoResultFound, PIDDoesNotExistError):
+        except PIDUnregistered, NoResultFound, PIDDoesNotExistError:
             # try checking if it is a published record before failing
             record = self._get_record(pid_value)
         else:
@@ -118,7 +118,7 @@ class RDMRecordServiceResultProxy(ServiceResultProxy):
         draft = None
         try:
             draft = self.service.read_draft(system_identity, pid_value)
-        except (PIDDoesNotExistError, NoResultFound):
+        except PIDDoesNotExistError, NoResultFound:
             record = self._get_record(pid_value)
         else:
             # no exception raised. If published, get the published record instead

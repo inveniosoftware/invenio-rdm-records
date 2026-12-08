@@ -53,7 +53,7 @@ class EDTFDumperExt(SearchDumperExt):
                 "lte": _format_date(pd.upper_strict()),
             }
 
-        except (KeyError, EDTFParseException):
+        except KeyError, EDTFParseException:
             # The field does not exists or had wrong data
             return data  # FIXME: should log this in debug mode?
 
@@ -111,7 +111,7 @@ class EDTFListDumperExt(SearchDumperExt):
                     "lte": _format_date(pd.upper_strict()),
                 }
 
-        except (KeyError, EDTFParseException):
+        except KeyError, EDTFParseException:
             # The field does not exists or had wrong data
             return data  # FIXME: should log this in debug mode?
 

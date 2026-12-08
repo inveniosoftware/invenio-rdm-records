@@ -196,7 +196,7 @@ class RecordCommunitiesService(Service, RecordIndexerMixin):
                         )
                     )
                 )
-            except (NoResultFound, PIDDoesNotExistError):
+            except NoResultFound, PIDDoesNotExistError:
                 result["message"] = _("Community not found.")
                 errors.append(result)
             except (
