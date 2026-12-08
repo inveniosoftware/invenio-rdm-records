@@ -455,7 +455,7 @@ class RecordAccessService(RecordService):
 
             return True
 
-        except (LookupError, PermissionDeniedError):
+        except LookupError, PermissionDeniedError:
             # NOTE: services in Users-Resources will use "permission denied" to mask
             #       "not found" errors, to not leak information about existence
             return False
