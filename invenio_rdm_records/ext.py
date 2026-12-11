@@ -60,6 +60,7 @@ from .services import (
     RDMRecordRequestsConfig,
     RDMRecordService,
     RDMRecordServiceConfig,
+    OwnershipTransferService,
     RecordAccessService,
     RecordRequestsService,
 )
@@ -172,6 +173,7 @@ class InvenioRDMRecords(object):
             access_service=RecordAccessService(service_configs.record),
             pids_service=PIDsService(service_configs.record, PIDManager),
             review_service=ReviewService(service_configs.record),
+            ownership_transfer_service=OwnershipTransferService(service_configs.record),
         )
         self.storage_service = StorageService(records_service=self.records_service)
 

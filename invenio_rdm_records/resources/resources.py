@@ -11,7 +11,12 @@
 from functools import wraps
 
 from flask import abort, current_app, flash, g, redirect, url_for
-from flask_resources import Resource, resource_requestctx, response_handler, route
+from flask_resources import (
+    Resource,
+    resource_requestctx,
+    response_handler,
+    route,
+)
 from invenio_base import invenio_url_for
 from invenio_drafts_resources.resources import RecordResource
 from invenio_i18n import lazy_gettext as _
@@ -27,7 +32,6 @@ from invenio_records_resources.resources.records.resource import (
 from invenio_records_resources.resources.records.utils import search_preference
 from invenio_stats import current_stats
 from sqlalchemy.exc import NoResultFound
-
 
 def response_header_signposting(f):
     """Add signposting link to view's reponse headers.
@@ -94,6 +98,16 @@ class RDMRecordResource(RecordResource):
             route("GET", p(routes["item-revision-list"]), self.search_revisions),
             route("GET", p(routes["item-revision"]), self.read_revision),
             route("POST", p(routes["request-deletion"]), self.request_deletion),
+            route(
+                "POST",
+                p(routes["request-ownership-transfer"]),
+                self.request_ownership_transfer,
+            ),
+            route(
+                "GET",
+                p(routes["request-ownership-transfer-users"]),
+                self.search_ownership_transfer_users,
+            ),
             route("POST", p(routes["file-modification"]), self.file_modification),
             route("POST", p(routes["quota-increase"]), self.quota_increase),
         ]
@@ -237,6 +251,35 @@ class RDMRecordResource(RecordResource):
             )
 
         return item.to_dict(), resp_code
+
+    @request_headers
+    @request_view_args
+    @request_data
+    def request_ownership_transfer(self):
+        """Create and submit a record ownership transfer request."""
+        item = self.service.ownership_transfer.request_ownership_transfer(
+            g.identity,
+            resource_requestctx.view_args["pid_value"],
+            resource_requestctx.data,
+        )
+
+        return item.to_dict(), 201
+
+    @request_headers
+    @request_search_args
+    @request_view_args
+    def search_ownership_transfer_users(self):
+        """Search users eligible as ownership transfer receivers."""
+        q = resource_requestctx.args.get("q")
+        size = resource_requestctx.args.get("size") or 10
+        result = self.service.ownership_transfer.search_ownership_transfer_users(
+            g.identity,
+            resource_requestctx.view_args["pid_value"],
+            q=q,
+            size=min(size, 50),
+        )
+
+        return result, 200
 
     @request_headers
     @request_view_args

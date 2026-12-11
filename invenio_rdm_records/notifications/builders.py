@@ -595,3 +595,38 @@ class RecordDeletionDeclineNotificationBuilder(RecordDeletionActionNotificationB
     """Notification builder for record deletion decline action."""
 
     type = f"{RecordDeletionActionNotificationBuilder.type}.decline"
+
+
+class OwnershipTransferSubmitNotificationBuilder(NotificationBuilder):
+    """Notification builder for submitted ownership transfer requests."""
+
+    type = "ownership-transfer.submit"
+
+    @classmethod
+    def build(cls, request):
+        """Build notification with request context."""
+        return Notification(
+            type=cls.type,
+            context={
+                "request": EntityResolverRegistry.reference_entity(request),
+            },
+        )
+
+    context = [
+        EntityResolve(key="request"),
+        EntityResolve(key="request.created_by"),
+        EntityResolve(key="request.topic"),
+        EntityResolve(key="request.receiver"),
+    ]
+
+    recipients = [
+        UserRecipient(key="request.receiver"),
+    ]
+
+    recipient_filters = [
+        UserPreferencesRecipientFilter(),
+    ]
+
+    recipient_backends = [
+        UserEmailBackend(),
+    ]

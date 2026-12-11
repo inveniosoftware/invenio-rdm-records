@@ -840,6 +840,12 @@ class RDMRecordServiceConfig(RecordServiceConfig, ConfiguratorMixin):
         "request_deletion": RecordEndpointLink(
             "records.request_deletion", when=is_published
         ),
+        "request_ownership_transfer": RecordEndpointLink(
+            "records.request_ownership_transfer", when=is_published
+        ),
+        "request_ownership_transfer_users": RecordEndpointLink(
+            "records.search_ownership_transfer_users", when=is_published
+        ),
         "file_modification": RecordEndpointLink(
             "records.file_modification", when=is_published
         ),
