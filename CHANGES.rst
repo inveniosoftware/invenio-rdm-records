@@ -14,6 +14,11 @@
 Changes
 =======
 
+Unreleased
+
+- fix(deps): remove commonmeta-py dependency (and with it orjson); the
+  Schema.org serializer now uses local helpers and a bundled SPDX license list
+
 Version v20.3.2 (released 2026-09-22)
 
 - fix(iiif): handle DelegateError for unsupported file types 
