@@ -13,6 +13,11 @@
 Changes
 =======
 
+Unreleased
+
+- fix(deps): remove commonmeta-py dependency (and with it orjson); the
+  Schema.org serializer now uses local helpers and a bundled SPDX license list
+
 Version v19.6.3 (released 2026-01-16)
 
 - fix(deposit): rename conflicting prop func which was breaking deposit submission

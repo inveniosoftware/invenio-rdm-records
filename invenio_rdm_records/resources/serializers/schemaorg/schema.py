@@ -14,7 +14,6 @@ from copy import deepcopy
 
 import pycountry
 from babel_edtf import parse_edtf
-from commonmeta import dict_to_spdx, doi_as_url, parse_attributes, unwrap, wrap
 from edtf.parser.grammar import ParseException
 from flask_resources.serializers import BaseSerializerSchema
 from idutils import to_url
@@ -26,6 +25,7 @@ from pydash import py_
 from ....services.schemas.fields import SanitizedHTML
 from ..schemas import CommonFieldsMixin
 from ..utils import convert_size, get_vocabulary_props
+from .utils import doi_as_url, license_url, parse_attributes, unwrap, wrap
 
 
 def _serialize_identifiers(ids):
@@ -331,13 +331,9 @@ class SchemaorgSchema(BaseSerializerSchema, CommonFieldsMixin):
             (i for i in wrap(py_.get(obj, "metadata.rights")) if i.get("link", None)),
             None,
         )
-        if license_ and license_.get("id", None):
-            spdx = dict_to_spdx({"id": license_.get("id")})
-        elif license_ and license_.get("link", None):
-            spdx = dict_to_spdx({"url": license_.get("link", None)}) or license_
-        else:
-            spdx = None
-        return spdx.get("url", None) if spdx else missing
+        if not license_:
+            return missing
+        return license_url(id_=license_.get("id"), link=license_.get("link")) or missing
 
     def get_funding(self, obj):
         """Serialize funding to schema.org.
