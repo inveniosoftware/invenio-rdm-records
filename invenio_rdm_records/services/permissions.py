@@ -377,18 +377,14 @@ guest_token_locked = IfRequestType(
 class RDMRequestsPermissionPolicy(RequestPermissionPolicy):
     """Permission policy for requets, adapted to the needs for RDM-Records."""
 
-    can_read = RequestPermissionPolicy.can_read + [guest_token]
-    can_update = RequestPermissionPolicy.can_update + [guest_token]
-    can_action_submit = RequestPermissionPolicy.can_action_submit + [guest_token]
-    can_action_cancel = RequestPermissionPolicy.can_action_cancel + [guest_token]
-    can_create_comment = RequestPermissionPolicy.can_create_comment + [
-        guest_token_locked
-    ]
-    can_reply_comment = RequestPermissionPolicy.can_reply_comment + [guest_token_locked]
-    can_update_comment = RequestPermissionPolicy.can_update_comment + [
-        guest_token_locked
-    ]
-    can_delete_comment = RequestPermissionPolicy.can_delete_comment + [guest_token]
+    can_read = SameAs("can_read") + [guest_token]
+    can_update = SameAs("can_update") + [guest_token]
+    can_action_submit = SameAs("can_action_submit") + [guest_token]
+    can_action_cancel = SameAs("can_action_cancel") + [guest_token]
+    can_create_comment = SameAs("can_create_comment") + [guest_token_locked]
+    can_reply_comment = SameAs("can_reply_comment") + [guest_token_locked]
+    can_update_comment = SameAs("can_update_comment") + [guest_token_locked]
+    can_delete_comment = SameAs("can_delete_comment") + [guest_token]
 
     # manages GuessAccessRequest payload permissions
     can_manage_access_options = [
