@@ -379,7 +379,7 @@ class MetadataSchema(Schema):
     )
     version = SanitizedUnicode(validate=validate.Length(max=191))
     rights = fields.List(fields.Nested(RightsSchema))
-    copyright = SanitizedHTML(validate=validate.Length(min=1))
+    copyright = SanitizedHTML(validate=validate.Length(min=1, max=2000))
     description = SanitizedHTML(validate=validate.Length(min=3))
     additional_descriptions = fields.List(fields.Nested(DescriptionSchema))
     locations = fields.Nested(FeatureSchema)
