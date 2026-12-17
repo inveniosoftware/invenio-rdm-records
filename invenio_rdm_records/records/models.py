@@ -20,6 +20,7 @@ from invenio_files_rest.models import Bucket
 from invenio_records.models import RecordMetadataBase as OriginalRecordMetadataBase
 from invenio_records_resources.records import FileRecordModelMixin
 from invenio_requests.records.models import RequestMetadata
+from sqlalchemy import or_
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy_utils.types import ChoiceType, UUIDType
 
@@ -121,6 +122,8 @@ class RDMRecordMetadata(db.Model, RecordMetadataBase, ParentRecordMixin):
     __tablename__ = "rdm_records_metadata"
     __parent_record_model__ = RDMParentMetadata
 
+    __table_args__ = (db.Index("ix_rdm_records_metadata_parent_id", "parent_id"),)
+
     # Enable versioning
     __versioned__ = {}
 
@@ -168,6 +171,8 @@ class RDMDraftMetadata(db.Model, DraftMetadataBase, ParentRecordMixin):
 
     __tablename__ = "rdm_drafts_metadata"
     __parent_record_model__ = RDMParentMetadata
+
+    __table_args__ = (db.Index("ix_rdm_drafts_metadata_parent_id", "parent_id"),)
 
     bucket_id = db.Column(UUIDType, db.ForeignKey(Bucket.id), index=True)
     bucket = db.relationship(Bucket, foreign_keys=[bucket_id])
@@ -264,11 +269,26 @@ class RDMRecordQuota(db.Model, db.Timestamp):
     def get_additional_quota_size(cls, user_id, default_quota, exclude_parent_id=None):
         """Sum of the quota granted above the default to the user's records.
 
-        Records with a quota below the default do not count negatively.
+        Records with a quota below the default do not count negatively. Quota
+        rows for soft-deleted records are ignored as well.
         """
+        has_published_record = db.session.query(RDMRecordMetadata.parent_id).filter(
+            RDMRecordMetadata.parent_id == cls.parent_id,
+            RDMRecordMetadata.deletion_status
+            == RecordDeletionStatusEnum.PUBLISHED.value,
+        )
+        has_draft = db.session.query(RDMDraftMetadata.parent_id).filter(
+            RDMDraftMetadata.parent_id == cls.parent_id,
+            RDMDraftMetadata.json.isnot(None),  # filter-out soft-deleted drafts
+        )
+
         query = cls.query.with_entities(
             db.func.coalesce(db.func.sum(cls.quota_size - default_quota), 0)
-        ).filter(cls.user_id == user_id, cls.quota_size > default_quota)
+        ).filter(
+            cls.user_id == user_id,
+            cls.quota_size > default_quota,
+            or_(has_published_record.exists(), has_draft.exists()),
+        )
         if exclude_parent_id is not None:
             query = query.filter(cls.parent_id != str(exclude_parent_id))
         return int(query.scalar())
