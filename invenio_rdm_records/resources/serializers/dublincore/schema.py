@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2021 Graz University of Technology.
+# SPDX-FileCopyrightText: 2021-2026 Graz University of Technology.
 # SPDX-FileCopyrightText: 2026 CERN.
 # SPDX-License-Identifier: MIT
 
@@ -11,6 +11,7 @@ from invenio_base import invenio_url_for
 from invenio_i18n import get_locale
 from invenio_records.dictutils import dict_lookup
 from marshmallow import fields, missing
+from marshmallow_utils.context import context_schema
 from marshmallow_utils.fields.babel import gettext_from_dict
 
 from ..schemas import CommonFieldsMixin
@@ -59,8 +60,13 @@ class DublinCoreSchema(BaseSerializerSchema, CommonFieldsMixin):
         if it isn't prefixed yet.
         As a last resort, the original identifier will be returned as is.
         """
-        urlize = self.context.get("urlize_identifiers", True)
-        prefix_scheme = self.context.get("prefix_identifier_schemes", True)
+        try:
+            urlize = context_schema.get().get("urlize_identifiers", True)
+            prefix_scheme = context_schema.get().get("prefix_identifier_schemes", True)
+        except LookupError:
+            urlize = True
+            prefix_scheme = True
+
         result = None
 
         if urlize:
