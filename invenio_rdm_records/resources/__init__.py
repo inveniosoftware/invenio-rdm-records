@@ -7,11 +7,13 @@
 from .config import (
     RDMCollectionsResourceConfig,
     RDMCommunityRecordsResourceConfig,
+    RDMDraftChecksResourceConfig,
     RDMDraftFilesResourceConfig,
     RDMGrantGroupAccessResourceConfig,
     RDMGrantUserAccessResourceConfig,
     RDMParentGrantsResourceConfig,
     RDMParentRecordLinksResourceConfig,
+    RDMRecordChecksResourceConfig,
     RDMRecordCommunitiesResourceConfig,
     RDMRecordFilesResourceConfig,
     RDMRecordRequestsResourceConfig,
@@ -23,6 +25,7 @@ from .resources import (
     RDMGrantsAccessResource,
     RDMParentGrantsResource,
     RDMParentRecordLinksResource,
+    RDMRecordChecksResource,
     RDMRecordRequestsResource,
     RDMRecordResource,
 )
@@ -47,4 +50,7 @@ __all__ = (
     "RDMRecordRequestsResourceConfig",
     "RDMRecordResource",
     "RDMRecordResourceConfig",
+    "RDMRecordChecksResource",
+    "RDMDraftChecksResourceConfig",
+    "RDMRecordChecksResourceConfig",
 )
