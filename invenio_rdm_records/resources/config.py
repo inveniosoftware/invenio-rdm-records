@@ -256,6 +256,10 @@ class RDMRecordResourceConfig(RecordResourceConfig, ConfiguratorMixin):
     routes["item-revision-list"] = "/<pid_value>/revisions"
     routes["item-revision"] = "/<pid_value>/revisions/<revision_id>"
     routes["request-deletion"] = "/<pid_value>/request-deletion"
+    routes["request-ownership-transfer"] = "/<pid_value>/request-ownership-transfer"
+    routes["request-ownership-transfer-users"] = (
+        "/<pid_value>/request-ownership-transfer/users"
+    )
     routes["file-modification"] = "/<pid_value>/file-modification"
     routes["quota-increase"] = "/<pid_value>/quota-increase"
 

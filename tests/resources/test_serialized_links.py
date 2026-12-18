@@ -123,6 +123,8 @@ def test_record_links(client, published_json, headers):
         "access_users": f"https://127.0.0.1:5000/api/records/{pid_value}/access/users",
         "access_groups": f"https://127.0.0.1:5000/api/records/{pid_value}/access/groups",
         "request_deletion": f"https://127.0.0.1:5000/api/records/{pid_value}/request-deletion",  # noqa
+        "request_ownership_transfer": f"https://127.0.0.1:5000/api/records/{pid_value}/request-ownership-transfer",  # noqa
+        "request_ownership_transfer_users": f"https://127.0.0.1:5000/api/records/{pid_value}/request-ownership-transfer/users",  # noqa
         "file_modification": f"https://127.0.0.1:5000/api/records/{pid_value}/file-modification",  # noqa
         "quota_increase": f"https://127.0.0.1:5000/api/records/{pid_value}/quota-increase",  # noqa
     }

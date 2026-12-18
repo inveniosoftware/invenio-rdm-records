@@ -16,6 +16,7 @@ from .config import (
     RDMRecordServiceConfig,
 )
 from .iiif import IIIFService
+from .ownership_transfer import OwnershipTransferService
 from .permissions import RDMRecordPermissionPolicy
 from .requests import RecordRequestsService
 from .services import RDMRecordService
@@ -34,4 +35,5 @@ __all__ = (
     "RDMRecordRequestsConfig",
     "RecordRequestsService",
     "RDMRecordMediaFilesServiceConfig",
+    "OwnershipTransferService",
 )

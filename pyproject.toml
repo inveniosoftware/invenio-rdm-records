@@ -137,6 +137,7 @@ community_inclusion = "invenio_rdm_records.requests.community_inclusion:get_requ
 community_submission = "invenio_rdm_records.requests.community_submission:get_request_type"
 file_modification = "invenio_rdm_records.requests.file_modification:get_request_type"
 guest_access_request = "invenio_rdm_records.requests:GuestAccessRequest"
+ownership_transfer = "invenio_rdm_records.requests.ownership_transfer:get_request_type"
 quota_increase = "invenio_rdm_records.requests.quota_increase:get_request_type"
 record_deletion = "invenio_rdm_records.requests.record_deletion:get_request_type"
 user_access_request = "invenio_rdm_records.requests:UserAccessRequest"

@@ -28,6 +28,7 @@ from invenio_rdm_records.services.review.policy import NewRecordVersionReviewPol
 from . import tokens
 from .requests.community_inclusion import CommunityInclusion
 from .requests.community_submission import CommunitySubmission
+from .requests.ownership_transfer import OwnershipTransfer
 from .resources.serializers import DataCite45JSONSerializer
 from .services import facets
 from .services.config import lock_edit_published_files
@@ -313,6 +314,27 @@ To update a policy, create a duplicate of it and add a check on creation date to
 both. When your policy comes into effect on a date in the future it will be used,
 and this is the date which you will use to check whether the new or old policy
 will apply.
+"""
+
+#
+# Ownership transfer by users
+#
+RDM_OWNERSHIP_TRANSFER_ENABLED = False
+"""Enable record ownership transfer requests.
+
+When ``False`` (default), creation/acceptance is rejected. Set to ``True``
+to allow record owners to transfer ownership to other users. Ownership
+transfers are currently records-only.
+"""
+
+RDM_OWNERSHIP_TRANSFER_REQUEST_CLS = OwnershipTransfer
+"""Request type class for ownership transfer requests.
+
+Instances can subclass it to customize receiver eligibility via the
+``receiver_allowed`` hook (whether a user may receive a transfer) and the
+``receiver_search_filter`` hook (an optional index-narrowing search filter for
+candidate receivers). The configured class can be a class object or an import
+path ``"module.path:ClassName"``.
 """
 
 #

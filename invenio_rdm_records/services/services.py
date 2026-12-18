@@ -60,12 +60,14 @@ class RDMRecordService(RecordService):
         access_service=None,
         pids_service=None,
         review_service=None,
+        ownership_transfer_service=None,
     ):
         """Constructor for RecordService."""
         super().__init__(config, files_service, draft_files_service)
         self._access = access_service
         self._pids = pids_service
         self._review = review_service
+        self._ownership_transfer = ownership_transfer_service
         self._schema_tombstone = ServiceSchemaWrapper(
             self, schema=self.config.schema_tombstone
         )
@@ -93,6 +95,11 @@ class RDMRecordService(RecordService):
     def review(self):
         """Record review service."""
         return self._review
+
+    @property
+    def ownership_transfer(self):
+        """Record ownership transfer service."""
+        return self._ownership_transfer
 
     #
     # Properties
