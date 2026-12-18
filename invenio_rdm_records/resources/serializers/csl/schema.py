@@ -5,7 +5,7 @@
 
 from babel_edtf import parse_edtf
 from edtf.parser.edtf_exceptions import EDTFParseException
-from edtf.parser.parser_classes import Date, Interval
+from edtf.parser.parser_classes import Date, Interval, Season
 from flask_resources.serializers import BaseSerializerSchema
 from invenio_records.dictutils import dict_lookup
 from marshmallow import Schema, fields, missing, pre_dump
@@ -89,6 +89,11 @@ class CSLJSONSchema(BaseSerializerSchema, CommonFieldsMixin):
         elif isinstance(parsed, Interval):
             d1 = parsed.lower
             d2 = parsed.upper
+            if not all(
+                isinstance(endpoint, Date) and not isinstance(endpoint, Season)
+                for endpoint in (d1, d2)
+            ):
+                return {"literal": publication_date}
             return {
                 "date-parts": [
                     add_if_not_none(d1.year, d1.month, d1.day),

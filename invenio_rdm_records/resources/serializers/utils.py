@@ -7,12 +7,24 @@
 
 import math
 
+from edtf.parser.parser_classes import Interval, UnspecifiedIntervalSection
 from invenio_access.permissions import system_identity
 from invenio_i18n import lazy_gettext as _
 from invenio_search.engine import dsl
 from invenio_vocabularies.proxies import current_service as vocabulary_service
 
 from .errors import VocabularyItemNotFoundError
+
+
+def first_known_date(parsed_date):
+    """Return a date or the first specified endpoint of an interval."""
+    if not isinstance(parsed_date, Interval):
+        return parsed_date
+
+    for endpoint in (parsed_date.lower, parsed_date.upper):
+        if not isinstance(endpoint, UnspecifiedIntervalSection):
+            return endpoint
+    return None
 
 
 def get_vocabulary_props(vocabulary, fields, id_):

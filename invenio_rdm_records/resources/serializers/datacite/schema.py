@@ -23,7 +23,7 @@ from marshmallow_utils.html import strip_html
 
 from ....proxies import current_rdm_records_service
 from ...serializers.ui.schema import current_default_locale
-from ..utils import get_preferred_identifier, get_vocabulary_props
+from ..utils import first_known_date, get_preferred_identifier, get_vocabulary_props
 
 RELATED_IDENTIFIER_SCHEMES = {
     "ark",
@@ -177,6 +177,25 @@ class SubjectSchema4(Schema):
     subjectScheme = fields.Str(attribute="scheme")
 
 
+def _get_publication_year(obj):
+    """Return the year of the first known publication date."""
+    publication_date = dict_lookup(obj, "metadata.publication_date", default=None)
+    if not publication_date:
+        return missing
+
+    try:
+        parsed_date = first_known_date(parse_edtf(publication_date))
+    except ParseException:
+        current_app.logger.error(
+            f"Error parsing publication_date field for record {obj['metadata']}"
+        )
+        raise ValidationError(_("Invalid publication date value."))
+
+    if parsed_date is None:
+        return missing
+    return str(parsed_date.lower_strict().tm_year)
+
+
 class DataCite43Schema(BaseSerializerSchema):
     """DataCite JSON 4.3 Marshmallow Schema."""
 
@@ -267,20 +286,8 @@ class DataCite43Schema(BaseSerializerSchema):
         )
 
     def get_publication_year(self, obj):
-        """Get publication year from edtf date."""
-        publication_date = dict_lookup(obj, "metadata.publication_date", default=None)
-        if not publication_date:
-            return missing
-
-        try:
-            parsed_date = parse_edtf(publication_date)
-            return str(parsed_date.lower_strict().tm_year)
-        except ParseException:
-            # Should not fail since it was validated at service schema
-            current_app.logger.error(
-                f"Error parsing publication_date field for record {obj['metadata']}"
-            )
-            raise ValidationError(_("Invalid publication date value."))
+        """Get publication year from EDTF date."""
+        return _get_publication_year(obj)
 
     def get_dates(self, obj):
         """Get dates."""
@@ -763,20 +770,8 @@ class DataCite45Schema(BaseSerializerSchema):
         return {"name": publisher_name}
 
     def get_publication_year(self, obj):
-        """Get publication year from edtf date."""
-        publication_date = dict_lookup(obj, "metadata.publication_date", default=None)
-        if not publication_date:
-            return missing
-
-        try:
-            parsed_date = parse_edtf(publication_date)
-            return str(parsed_date.lower_strict().tm_year)
-        except ParseException:
-            # Should not fail since it was validated at service schema
-            current_app.logger.error(
-                f"Error parsing publication_date field for record {obj['metadata']}"
-            )
-            raise ValidationError(_("Invalid publication date value."))
+        """Get publication year from EDTF date."""
+        return _get_publication_year(obj)
 
     def get_dates(self, obj):
         """Get dates."""
