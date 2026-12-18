@@ -9,13 +9,14 @@ import textwrap
 
 from babel_edtf import parse_edtf
 from edtf.parser.grammar import ParseException
-from edtf.parser.parser_classes import Date, Interval
+from edtf.parser.parser_classes import Date, Season, UncertainOrApproximate
 from flask_resources.serializers import BaseSerializerSchema
 from invenio_records.dictutils import dict_lookup
 from marshmallow import fields, missing, post_dump
 from slugify import slugify
 
 from ..schemas import CommonFieldsMixin
+from ..utils import first_known_date
 from .schema_formats import BibTexFormatter
 
 
@@ -93,18 +94,17 @@ class BibTexSchema(BaseSerializerSchema, CommonFieldsMixin):
         """Get publication year and month from edtf date."""
         publication_date = dict_lookup(obj, "metadata.publication_date", default=None)
         if not publication_date:
-            return None
+            return missing
 
         try:
-            parsed_date = parse_edtf(publication_date)
+            parsed_date = first_known_date(parse_edtf(publication_date))
         except ParseException:
-            return None
+            return missing
 
-        if isinstance(parsed_date, Interval):
-            # if date is an interval, use the start date
-            parsed_date = parsed_date.lower
-        elif not isinstance(parsed_date, Date):
-            return None
+        if isinstance(parsed_date, UncertainOrApproximate):
+            parsed_date = parsed_date.date
+        if not isinstance(parsed_date, Date) or isinstance(parsed_date, Season):
+            return missing
 
         date_published = {"year": parsed_date.year}
         if parsed_date.month:
