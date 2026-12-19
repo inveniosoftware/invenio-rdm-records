@@ -727,7 +727,7 @@ class RDMRecordService(RecordService):
         """Replace a draft."""
         draft = self.draft_cls.pid.resolve(id_, registered_only=False)
 
-        # can not make record restricted after grace period
+        # can not make a published record restricted after grace period
         current_draft_is_public = (
             draft.get("access", {}).get("record", None) == "public"
         )
@@ -739,12 +739,16 @@ class RDMRecordService(RecordService):
         ]
 
         if (
-            not allow_restriction
+            draft.is_published
+            and not allow_restriction
             and current_draft_is_public
             and is_update_to_restricted
         ):
+            # count the grace period from the record's creation date (= publication)
+            # instead of the draft's creation date
+            published_record = self.record_cls.pid.resolve(id_)
             end_of_grace_period = (
-                draft.created
+                published_record.created
                 + current_app.config["RDM_RECORDS_RESTRICTION_GRACE_PERIOD"]
             )
             if end_of_grace_period <= datetime.now(timezone.utc):
