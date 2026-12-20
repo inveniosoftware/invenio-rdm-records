@@ -6,6 +6,8 @@
 
 """DataCite based Schema for Invenio RDM Records."""
 
+import importlib.metadata
+
 from babel_edtf import parse_edtf
 from edtf.parser.grammar import ParseException
 from flask import current_app
@@ -47,6 +49,14 @@ RELATED_IDENTIFIER_SCHEMES = {
     "w3id",
 }
 """Allowed related identifier schemes for DataCite. Vocabulary taken from DataCite 4.3 schema definition."""
+
+
+def compat_post_dump(pass_collection):
+    """Compat post dump to gradually migrate to marshmallow>=4."""
+    if importlib.metadata.version("marshmallow") >= "4.0.0":
+        return post_dump(pass_collection=pass_collection)
+    else:
+        return post_dump(pass_many=pass_collection)
 
 
 def get_scheme_datacite(scheme, config_name, default=None):
@@ -139,7 +149,7 @@ class PersonOrOrgSchema4(Schema):
 
         return serialized_affiliations
 
-    @post_dump(pass_many=False)
+    @compat_post_dump(pass_collection=False)
     def capitalize_name_type(self, data, **kwargs):
         """Capitalize type."""
         if data.get("nameType"):

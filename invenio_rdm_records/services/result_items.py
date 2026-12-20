@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2021 TU Wien.
 # SPDX-FileCopyrightText: 2021 Northwestern University.
-# SPDX-FileCopyrightText: 2023 Graz University of Technology.
+# SPDX-FileCopyrightText: 2023-2026 Graz University of Technology.
 # SPDX-License-Identifier: MIT
 
 """Result items for secret link operations of the services."""
@@ -11,7 +11,6 @@ from invenio_records_resources.services.base.results import (
     ServiceListResult,
 )
 from invenio_records_resources.services.records.results import FieldsResolver
-from marshmallow_utils.links import LinksFactory
 
 
 def _current_host():
@@ -44,17 +43,7 @@ class SecretLinkItem(ServiceItemResult):
         if self._data:
             return self._data
 
-        links = LinksFactory(host="", config=self._links_config)
-        self._data = self._service.schema_secret_link.dump(
-            self._link.to_dict(),
-            context=dict(
-                identity=self._identity,
-                # TODO is this required in any way?
-                links_namespace="secret_link",
-                links_factory=links,
-            ),
-        )
-
+        self._data = self._service.schema_secret_link.dump(self._link.to_dict())
         return self._data
 
     def to_dict(self):
@@ -87,18 +76,9 @@ class SecretLinkList(ServiceListResult):
     @property
     def results(self):
         """Iterator over the hits."""
-        links = LinksFactory(host=_current_host, config=self._links_config)
-
         for res in self._results:
             # Project the record
-            projection = self._service.schema_secret_link.dump(
-                res.to_dict(),
-                context=dict(
-                    identity=self._identity,
-                    links_namespace="secret_link",
-                    links_factory=links,
-                ),
-            )
+            projection = self._service.schema_secret_link.dump(res.to_dict())
             yield projection
 
     def to_dict(self):

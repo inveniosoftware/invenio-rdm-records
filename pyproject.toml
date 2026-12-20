@@ -157,6 +157,7 @@ record = "invenio_rdm_records.checks.base:RecordCheckTarget"
 elasticsearch7 = ["invenio-search[elasticsearch7]>=3.0.0,<4.0.0"]
 opensearch1 = ["invenio-search[opensearch1]>=3.0.0,<4.0.0"]
 opensearch2 = ["invenio-search[opensearch2]>=3.0.0,<4.0.0"]
+opensearch3 = ["invenio-search[opensearch3]>=4.0.0,<5.0.0"]
 tests = [
   "invenio-app>=3.0.0,<4.0.0",
   "invenio-db[postgresql,mysql]>=2.2.0,<3.0.0",
@@ -228,7 +229,6 @@ add_ignore = "D401,D403"
 
 [tool.pytest.ini_options]
 addopts = '--black --isort --pydocstyle --doctest-modules --cov=invenio_rdm_records --cov-report=term-missing'
-filterwarnings = ["ignore::marshmallow.warnings.RemovedInMarshmallow4Warning"]
 testpaths = "tests invenio_rdm_records"
 live_server_scope = "module"
 

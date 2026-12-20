@@ -225,12 +225,12 @@ class RightsSchema(Schema):
     link = SanitizedUnicode(validate=_valid_url(_("Not a valid URL.")))
 
     @validates("title")
-    def validate_title(self, value):
+    def validate_title(self, value, **kwargs):
         """Validates that title contains only one valid locale."""
         locale_validation(value, "title")
 
     @validates("description")
-    def validate_description(self, value):
+    def validate_description(self, value, **kwargs):
         """Validates that description contains only one valid locale."""
         locale_validation(value, "description")
 

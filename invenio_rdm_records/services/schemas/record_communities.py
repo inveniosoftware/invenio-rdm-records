@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2023 CERN.
-# SPDX-FileCopyrightText: 2025 Graz University of Technology.
+# SPDX-FileCopyrightText: 2025-2026 Graz University of Technology.
 # SPDX-FileCopyrightText: 2026 KTH Royal Institute of Technology.
 # SPDX-License-Identifier: MIT
 
@@ -27,7 +27,7 @@ class RecordCommunitiesSchema(Schema):
     )
 
     @validates("communities")
-    def validate_communities(self, value):
+    def validate_communities(self, value, **kwargs):  # data_key
         """Validate communities."""
         max_number = context_schema.get()["max_number"]
         if max_number < len(value):
