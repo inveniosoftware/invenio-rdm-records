@@ -39,7 +39,6 @@ theme = WebpackThemeBundle(
                 "i18next-browser-languagedetector": "^8.3.0",
                 "jquery": "^3.2.1",
                 "luxon": "^1.23.0",
-                "path": "^0.12.7",
                 "prop-types": "^15.7.2",
                 "react-copy-to-clipboard": "^5.0.0",
                 "react-dnd": "^11.1.0",
