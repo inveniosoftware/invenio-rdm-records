@@ -26,10 +26,9 @@ export const AccessMessage = ({ access, metadataOnly = false, accessCommunity })
   const restrictedFiles = !embargoActive && !filesPublic && recordPublic;
   const fullEmbargo = !recordPublic && embargoActive;
 
-  const fmtDate = access.embargo?.until
-    ? DateTime.fromISO(access.embargo.until)
-        .setLocale(i18next.language)
-        .toLocaleString(DateTime.DATE_FULL)
+  const embargoUntil = DateTime.fromISO(access.embargo?.until);
+  const fmtDate = embargoUntil.isValid
+    ? embargoUntil.setLocale(i18next.language).toLocaleString(DateTime.DATE_FULL)
     : "???";
 
   if (fullyPublic) {
