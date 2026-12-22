@@ -492,3 +492,43 @@ def test_signposting_lvl1_serializer_minimal(running_app, minimal_record_to_dict
     )
 
     assert expected == serialized.split(" , ")
+
+
+def test_signposting_lvl1_tostring_encodes_non_ascii_hrefs():
+    """HTTP headers must be latin-1, so non-ASCII hrefs are percent-encoded."""
+    links = {
+        "cite-as": [
+            {"href": "https://doi.org/10.56737/2953\u20117843\u20112025.11\u2011128"}
+        ],
+        "license": [{"href": "https://customlicense.org/licenses/test%C3%A9/1.0/"}],
+    }
+
+    serialized = FAIRSignpostingProfileLvl1Serializer.fair_signposting_tostring(links)
+
+    expected = [
+        '<https://doi.org/10.56737/2953%E2%80%917843%E2%80%912025.11%E2%80%91128> ; rel="cite-as"',
+        '<https://customlicense.org/licenses/test%C3%A9/1.0/> ; rel="license"',
+    ]
+    assert expected == serialized.split(" , ")
+    serialized.encode("latin-1")
+
+
+def test_signposting_lvl1_serializer_external_doi_with_non_ascii_characters(
+    running_app, minimal_record_to_dict
+):
+    """An external DOI with a non-breaking hyphen (U+2011) must not break the header."""
+    minimal_record_to_dict["pids"]["doi"] = {
+        "identifier": "10.56737/2953\u20117843\u20112025.11\u2011128",
+        "provider": "external",
+    }
+
+    serialized = FAIRSignpostingProfileLvl1Serializer().serialize_object(
+        minimal_record_to_dict
+    )
+
+    expected_cite_as = (
+        "<https://doi.org/10.56737/2953%E2%80%917843%E2%80%912025.11%E2%80%91128>"
+        ' ; rel="cite-as"'
+    )
+    assert expected_cite_as in serialized.split(" , ")
+    serialized.encode("latin-1")
