@@ -56,7 +56,7 @@ export const LicenseFieldItem = ({
     <List.Item
       ref={dropRef}
       key={license.key}
-      className={hidden ? "deposit-drag-listitem hidden" : "deposit-drag-listitem"}
+      className={hidden ? "deposit-drag-listitem drag-ghost" : "deposit-drag-listitem"}
     >
       <List.Content floated="right">
         <Button
