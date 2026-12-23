@@ -31,6 +31,7 @@ class SubmitAction(actions.SubmitAction):
     def execute(self, identity, uow):
         """Execute the submit action."""
         draft = self.request.topic.resolve()
+        service.require_permission(identity, "manage", record=draft)
         service._validate_draft(identity, draft)
         # Set the record's title as the request title.
         self.request["title"] = draft.metadata["title"]
