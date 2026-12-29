@@ -4,12 +4,39 @@
 
 """CFF schema."""
 
+import re
+
 from flask_resources.serializers import BaseSerializerSchema
+from idutils import to_url
 from invenio_i18n import lazy_gettext as _
 from marshmallow import ValidationError, fields, missing
 from marshmallow_utils.fields import SanitizedUnicode
+from packaging.licenses import (
+    InvalidLicenseExpression,
+    canonicalize_license_expression,
+)
 
 from ....services.schemas.fields import SanitizedHTML
+
+_FULL_DATE = re.compile(r"\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])")
+"""The only date format that CFF accepts (YYYY-MM-DD)."""
+
+
+def _spdx_id(id_):
+    """Return the SPDX id in its official case, or None if it is not an SPDX id.
+
+    License ids are lowercase in RDM (e.g. "cc-by-4.0"), but CFF only accepts the
+    official case (e.g. "CC-BY-4.0").
+    """
+    try:
+        return canonicalize_license_expression(id_ or "")
+    except InvalidLicenseExpression:
+        return None
+
+
+def _unique(items):
+    """Remove duplicates (not allowed in CFF lists) and keep the order."""
+    return list({str(item): item for item in items}.values())
 
 
 def _serialize_person(person):
@@ -32,7 +59,7 @@ def _serialize_person(person):
 
     for _id in identifiers:
         if _id["scheme"] == "orcid":
-            serialized.update({"orcid": _id["identifier"]})
+            serialized.update({"orcid": to_url(_id["identifier"], "orcid", "https")})
             break
 
     for _affiliation in affiliations:
@@ -52,7 +79,7 @@ def _serialize_org(org):
     serialized = {"name": name}
     for _id in identifiers:
         if _id["scheme"] == "orcid":
-            serialized.update({"orcid": _id["identifier"]})
+            serialized.update({"orcid": to_url(_id["identifier"], "orcid", "https")})
             break
     return serialized
 
@@ -105,7 +132,7 @@ class CFFSchema(BaseSerializerSchema):
                 s_author = _serialize_org(creator)
             result.append(s_author)
 
-        return result
+        return _unique(result)
 
     def get_contact(self, obj):
         """Serializes contact person, if any."""
@@ -129,8 +156,11 @@ class CFFSchema(BaseSerializerSchema):
     def get_date_released(self, obj):
         """Serialize release date."""
         pub_date = obj.get("metadata", {}).get("publication_date")
-        # YYYY-MM-DD
-        return pub_date or missing
+        # Publication dates can also be partial dates or intervals, CFF has no field
+        # for these.
+        if pub_date and _FULL_DATE.fullmatch(pub_date):
+            return pub_date
+        return missing
 
     def get_doi(self, obj):
         """Serialize DOI."""
@@ -173,36 +203,35 @@ class CFFSchema(BaseSerializerSchema):
                 result.append(subject_id)
             if custom_subject:
                 result.append(custom_subject)
-        return result or missing
+        return _unique(result) or missing
 
     def get_license(self, obj):
         """Serialize license.
 
-        CFF defines a license as it's  SPDX identifier, just like RDM.
+        CFF defines a license as its SPDX identifier, in the official case.
         """
         rights = obj.get("metadata", {}).get("rights", [])
         result = []
         for right in rights:
-            # Only serialize licenses that have an `id`. IDs in RDM match SPDX ids.
-            _id = right.get("id")
+            # Only serialize licenses that have an SPDX id.
+            _id = _spdx_id(right.get("id"))
             if _id:
                 result.append(_id)
-        return result
+        return result or missing
 
     def get_license_url(self, obj):
         """Serialize non-standard licenses url.
 
         CFF only allows one non-standard license to be serialized.
         A non-standard license, as definded by CFF, is a license without a valid SPDX id.
-        We serialize a non-standard license url if the license does not have an `id` AND has a `link`.
+        We serialize a non-standard license url if the license does not have an SPDX id
+        AND has a `link` (custom license) or a `url` (license from the vocabulary).
         """
         rights = obj.get("metadata", {}).get("rights", [])
         result = None
         for right in rights:
-            # Only serialize licenses that have an `id`. IDs in RDM match SPDX ids.
-            _id = right.get("id")
-            link = right.get("link")
-            if not _id and link:
+            link = right.get("link") or right.get("props", {}).get("url")
+            if not _spdx_id(right.get("id")) and link:
                 result = link
                 break
         return result or missing
