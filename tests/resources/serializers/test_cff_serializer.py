@@ -3,6 +3,9 @@
 
 """Test CFF serializer."""
 
+import pytest
+import yaml
+
 from invenio_rdm_records.resources.serializers import CFFSerializer
 
 
@@ -30,17 +33,12 @@ def test_cff_serializer(running_app, full_record_to_dict):
         "- affiliation: CERN\n"
         "  family-names: Nielsen\n"
         "  given-names: Lars Holm\n"
-        "  orcid: 0000-0001-8135-3489\n"
+        "  orcid: https://orcid.org/0000-0001-8135-3489\n"
         "- family-names: Tom\n"
         "  given-names: Blabin\n"
-        "- affiliation: CERN\n"
-        "  family-names: Nielsen\n"
-        "  given-names: Lars Holm\n"
-        "  orcid: 0000-0001-8135-3489\n"
         "- family-names: Dirk\n"
         "  given-names: Dirkin\n"
         "cff-version: 1.2.0\n"
-        "date-released: 2018/2020-09\n"
         "doi: 10.1234/12345-abcde\n"
         "identifiers:\n"
         "- type: other\n"
@@ -50,7 +48,7 @@ def test_cff_serializer(running_app, full_record_to_dict):
         "- Abdominal Injuries\n"
         "- custom\n"
         "license:\n"
-        "- cc-by-4.0\n"
+        "- CC-BY-4.0\n"
         "license-url: https://customlicense.org/licenses/by/4.0/\n"
         "message: If you use this software, please cite it using the metadata from this file.\n"
         "repository-code: "
@@ -59,3 +57,59 @@ def test_cff_serializer(running_app, full_record_to_dict):
         "type: software\n"
         "version: v1.0\n"
     )
+
+
+@pytest.mark.parametrize(
+    "publication_date, expected",
+    [
+        ("2024-05-01", "2024-05-01"),
+        ("2024-05", None),
+        ("2024", None),
+        ("2024-05-01/2024-06-01", None),
+    ],
+)
+def test_cff_date_released(
+    running_app, full_record_to_dict, publication_date, expected
+):
+    """Only a full date is valid in CFF."""
+    full_record_to_dict["metadata"]["publication_date"] = publication_date
+
+    result = yaml.safe_load(CFFSerializer().serialize_object(full_record_to_dict))
+
+    assert result.get("date-released") == expected
+
+
+@pytest.mark.parametrize(
+    "rights, license, license_url",
+    [
+        ([], None, None),
+        ([{"id": "mit"}, {"id": "apache-2.0"}], ["MIT", "Apache-2.0"], None),
+        # License from the vocabulary, but not in the SPDX list
+        (
+            [{"id": "my-license", "props": {"url": "https://example.org/my-license"}}],
+            None,
+            "https://example.org/my-license",
+        ),
+        ([{"title": {"en": "No id and no link"}}], None, None),
+    ],
+)
+def test_cff_license(running_app, full_record_to_dict, rights, license, license_url):
+    """SPDX ids are in the official case, other licenses are given by their URL."""
+    full_record_to_dict["metadata"]["rights"] = rights
+
+    result = yaml.safe_load(CFFSerializer().serialize_object(full_record_to_dict))
+
+    assert result.get("license") == license
+    assert result.get("license-url") == license_url
+
+
+def test_cff_repeated_keywords(running_app, full_record_to_dict):
+    """The same keyword is serialized once."""
+    full_record_to_dict["metadata"]["subjects"] = [
+        {"subject": "custom"},
+        {"id": "http://id.nlm.nih.gov/mesh/A-D000007", "subject": "custom"},
+    ]
+
+    result = yaml.safe_load(CFFSerializer().serialize_object(full_record_to_dict))
+
+    assert result["keywords"] == ["custom", "http://id.nlm.nih.gov/mesh/A-D000007"]
