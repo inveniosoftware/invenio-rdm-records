@@ -455,7 +455,7 @@ class SchemaorgSchema(BaseSerializerSchema, CommonFieldsMixin):
         """
         dates = []
         for date in obj["metadata"].get("dates", []):
-            if py_.get(date, "type.id") == "coverage":
+            if dict_lookup(date, "type.id", default=None) == "coverage":
                 continue
             try:
                 parsed_date = parse_edtf(date["date"])
@@ -473,7 +473,7 @@ class SchemaorgSchema(BaseSerializerSchema, CommonFieldsMixin):
         """
         dates = []
         for date in obj["metadata"].get("dates", []):
-            if py_.get(date, "type.id") != "coverage":
+            if dict_lookup(date, "type.id", default=None) != "coverage":
                 continue
             try:
                 parsed_date = parse_edtf(date["date"])
