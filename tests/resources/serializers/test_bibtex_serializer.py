@@ -403,13 +403,9 @@ def test_serialize_publication_preprint(running_app, updated_minimal_record):
     """
     updated_minimal_record["metadata"]["resource_type"]["id"] = "publication-preprint"
 
-    updated_minimal_record.update(
-        {
-            "additional_descriptions": [
-                {"type": {"id": "other"}, "description": "a description"}
-            ]
-        }
-    )
+    updated_minimal_record["metadata"]["additional_descriptions"] = [
+        {"type": {"id": "other"}, "description": "a description"}
+    ]
 
     serializer = BibtexSerializer()
     serialized_record = serializer.serialize_object(updated_minimal_record)
@@ -498,13 +494,9 @@ def test_serialize_publication_workingpaper(running_app, updated_minimal_record)
         "id"
     ] = "publication-workingpaper"
 
-    updated_minimal_record.update(
-        {
-            "additional_descriptions": [
-                {"type": {"id": "other"}, "description": "a description"}
-            ]
-        }
-    )
+    updated_minimal_record["metadata"]["additional_descriptions"] = [
+        {"type": {"id": "other"}, "description": "a description"}
+    ]
 
     serializer = BibtexSerializer()
     serialized_record = serializer.serialize_object(updated_minimal_record)
