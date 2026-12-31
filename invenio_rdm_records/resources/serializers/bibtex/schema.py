@@ -155,7 +155,10 @@ class BibTexSchema(BaseSerializerSchema, CommonFieldsMixin):
             additional note, if found, `None`otherwise.
         """
         note = ""
-        for description in obj.get("additional_descriptions", []):
+        additional_descriptions = obj.get("metadata", {}).get(
+            "additional_descriptions", []
+        )
+        for description in additional_descriptions:
             if description["type"]["id"] == "other":
                 description_text = description["description"]
                 note += f"{description_text}\n"
