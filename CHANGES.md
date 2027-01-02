@@ -8,6 +8,22 @@ SPDX-License-Identifier: MIT
 
 # Changes
 
+## Version v38.3.0 (released 2027-01-02)
+
+- build(deps): bump invenio-jobs and invenio-vocabularies
+- feat: reindex records when affiliations or funders change
+- feat(container): add enabled/disabled flag
+- feat(iiif): add CantaloupeProxy
+- fix: flatten transparent images on white for JPEG
+- fix(mail): display full name instead of username on community actions
+- fix(mail): generic notification if user name is missing
+- fix(metadata): limit copyright field to 2000 characters
+- build: bump min required Python to 3.14
+- fix(i18n): migrate complete messages to Trans
+- deps(i18n): upgrade frontend translations
+- fix(i18n): disable fuzzy translations
+- i18n: pull js translations
+
 ## Version v38.2.0 (released 2026-11-30)
 
 - chore(deps): remove unused pydash
